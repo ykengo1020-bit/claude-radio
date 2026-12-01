@@ -14,6 +14,7 @@ import { ipc } from "@/lib/ipc";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { toast } from "@/stores/toastStore";
 import { PLAYBACK_RATES, type AppInfo, type ScreenKey, type Theme, type VideoSize } from "@/types/settings";
+import { AiKnowledge } from "./AiKnowledge";
 import { AiSettings } from "./AiSettings";
 import { ApiKeyField } from "./ApiKeyField";
 import { SettingsGroup, SettingsRow } from "./SettingsRow";
@@ -96,6 +97,8 @@ export function SettingsPage() {
       </SettingsGroup>
 
       <AiSettings />
+
+      <AiKnowledge />
 
       <SettingsGroup title="再生">
         <SettingsRow label="自動再生" description="キューが終わったら、ラジオの条件に合う次の動画を自動で再生します">

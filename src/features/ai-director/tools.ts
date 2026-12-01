@@ -9,6 +9,7 @@ import { usePlayerStore } from "@/features/player/playerStore";
 import { describeStation, GENRES } from "@/features/radio/stationEngine";
 import { errorMessage } from "@/lib/errors";
 import { formatDuration } from "@/lib/format";
+import { invalidateProfile, loadProfile, nowContext, profileForAi } from "./profile";
 import { ipc } from "@/lib/ipc";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -20,7 +21,25 @@ const SCREEN_KEYS = SCREENS.map((s) => s.key);
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required });
 const ids = { type: "array", items: { type: "string" }, minItems: 1, maxItems: 50, description: "動画 ID（検索結果などで得たもの）" };
 
-export const TOOL_DEFS: ToolDef[] = [
+const BASE_TOOL_DEFS: ToolDef[] = [
+  {
+    name: "get_my_profile",
+    description:
+      "利用者の詳しい視聴プロフィール（よく聴く・飛ばすチャンネル、時間帯、長さの好み、最近・お気に入り・後で聴く、カテゴリー、メモ、覚えた好み）を取得する。おすすめを考えるときに使う。",
+    parameters: obj({}),
+  },
+  {
+    name: "list_unwatched_from_my_channels",
+    description:
+      "マイチャンネルの未視聴動画を取得する（YouTube のクォータを使わない）。おすすめはまずここから探す。channel にチャンネル名か ID、category にカテゴリー名で絞り込める。",
+    parameters: obj({
+      channel: { type: "string" },
+      category: { type: "string" },
+      min_minutes: { type: "integer", minimum: 0 },
+      max_minutes: { type: "integer", minimum: 0 },
+      limit: { type: "integer", minimum: 1, maximum: 25 },
+    }),
+  },
   {
     name: "get_app_state",
     description: "現在の画面・再生中の動画（ID・チャンネル ID）・ラジオ・キューの残り・音量などを取得する。",
@@ -146,6 +165,22 @@ export const TOOL_DEFS: ToolDef[] = [
   },
 ];
 
+const MEMORY_TOOL: ToolDef = {
+  name: "remember_preference",
+  description:
+    "利用者が話した好み・苦手・習慣を、次回以降も覚えておく（例: 「夜は静かな曲が好き」「ホラー系は苦手」）。短い 1 文で。忘れる操作はできない（利用者が設定画面で消せる）。",
+  parameters: obj({ content: { type: "string", description: "覚える内容（1 文・300 文字以内）" } }, ["content"]),
+};
+
+/** 設定に応じて使えるツール */
+export function toolDefs(): ToolDef[] {
+  const s = useSettingsStore.getState().settings;
+  return [...BASE_TOOL_DEFS, ...(s.aiMemory ? [MEMORY_TOOL] : [])].filter((t) => s.aiUseProfile || t.name !== "get_my_profile");
+}
+
+/** 互換用 */
+export const TOOL_DEFS = BASE_TOOL_DEFS;
+
 export interface ToolResult {
   ok: boolean;
   /** AI に返す内容（JSON 文字列） */
@@ -212,6 +247,49 @@ export async function executeTool(call: ToolCall): Promise<ToolResult> {
           sleepTimer: player.sleepAt ? Math.ceil((player.sleepAt - Date.now()) / 60000) : null,
           myChannelCount: useLibraryStore.getState().channels.length,
         });
+      }
+
+      case "get_my_profile": {
+        if (!settings.settings.aiUseProfile) return fail("視聴データの利用は設定でオフになっています");
+        const p = await loadProfile(true);
+        if (!p) return fail("プロフィールを読み込めませんでした");
+        const { memories, ...rest } = p;
+        return done("あなたの視聴傾向を確認", {
+          ...rest,
+          memories: settings.settings.aiMemory ? memories.map((m) => m.content) : [],
+        });
+      }
+
+      case "list_unwatched_from_my_channels": {
+        const lib = useLibraryStore.getState();
+        if (!lib.channels.length) return fail("マイチャンネルが登録されていません");
+        const ch = typeof a.channel === "string" && a.channel.trim()
+          ? lib.channels.find((c) => c.id === a.channel || c.title === a.channel) ?? lib.channels.find((c) => c.title.includes(String(a.channel)))
+          : undefined;
+        const cat = typeof a.category === "string" && a.category.trim() ? lib.categories.find((c) => c.name === a.category || c.name.includes(String(a.category))) : undefined;
+        if (a.channel && !ch) return fail(`マイチャンネルに「${String(a.channel)}」はありません`);
+        if (a.category && !cat) return fail(`カテゴリー「${String(a.category)}」はありません`);
+        const config: StationConfig = ch
+          ? { source: "channels", channelIds: [ch.id] }
+          : cat
+            ? { source: "category", categoryIds: [cat.id] }
+            : { source: "all_channels" };
+        config.excludeWatched = true;
+        config.shuffle = false;
+        if (Number(a.min_minutes) > 0) config.minDuration = Number(a.min_minutes) * 60;
+        if (Number(a.max_minutes) > 0) config.maxDuration = Number(a.max_minutes) * 60;
+        const limit = Math.min(25, Math.max(1, Number(a.limit) || 15));
+        const list = await ipc.radioLocalCandidates(config, [], limit);
+        return done(`マイチャンネルの未視聴を確認（${list.length} 件）`, { videos: list.map(brief) });
+      }
+
+      case "remember_preference": {
+        if (!settings.settings.aiMemory) return fail("好みを覚える機能は設定でオフになっています");
+        const content = String(a.content ?? "").trim();
+        if (!content) return fail("覚える内容がありません");
+        const id = await ipc.aiMemoryAdd(content);
+        invalidateProfile();
+        return done(id ? `「${content}」を覚えました` : "すでに覚えています");
       }
 
       case "search_youtube": {
@@ -452,34 +530,39 @@ export async function executeTool(call: ToolCall): Promise<ToolResult> {
   }
 }
 
-export function systemPrompt(): string {
-  const now = new Date().toLocaleString("ja-JP", { dateStyle: "full", timeStyle: "short" });
+export async function systemPrompt(): Promise<string> {
   const lib = useLibraryStore.getState();
   const p = usePlayerStore.getState();
+  const s = useSettingsStore.getState().settings;
+  const profile = await profileForAi();
   return [
-    "あなたは YouTube ラジオアプリ「Claude Radio」の AI ディレクターです。",
-    "利用者が作業中・勉強中・ゲーム中に聴く番組選びや、再生の操作を手伝います。",
-    `現在日時: ${now}`,
+    "あなたは YouTube ラジオアプリ「Claude Radio」の AI ディレクターです。利用者の好みをよく知る、気さくな相棒として話します。",
+    "番組選び・おすすめ・再生の操作はもちろん、雑談や質問（音楽・ゲーム・配信者の話、ちょっとした相談など）にも普通に答えます。",
+    `現在日時: ${nowContext()}`,
     `マイチャンネル: ${lib.channels.length} 件${lib.categories.length ? `（カテゴリー: ${lib.categories.map((c) => c.name).join("、")}）` : ""}`,
-    `再生中: ${p.current ? `「${p.current.title}」（${p.current.channelTitle}, 動画ID ${p.current.id}, チャンネルID ${p.current.channelId}）` : "なし"}`,
+    `再生中: ${p.current ? `「${p.current.title}」（${p.current.channelTitle}, 動画ID ${p.current.id}, チャンネルID ${p.current.channelId}, 状態 ${p.current.watchStatus}）` : "なし"}`,
     p.station ? `ラジオ: ${p.station.name}` : "",
     "",
-    "## ルール",
-    "- 日本語で、短く親しみやすく答える（2〜4 文）。操作したら結果を一言で伝える。",
-    "- アプリの操作は用意されたツールだけで行う。動画 ID は必ず検索結果・キュー・履歴など実際に得たものを使い、推測で作らない。",
+    profile,
+    "",
+    "## 話し方",
+    "- 日本語で、親しみやすく自然に。普段は 2〜5 文。説明やおすすめの一覧を求められたら箇条書きや見出しを使ってよい（マークダウン可）。",
+    "- 視聴傾向や覚えている好みを踏まえて、「最近〇〇をよく聴いているので」のように理由を添えると喜ばれる。ただし知らないことを決めつけない。",
+    "",
+    "## 操作のルール",
+    "- アプリの操作は用意されたツールだけで行う。動画 ID は検索結果・未視聴一覧・キュー・履歴など実際に得たものを使い、推測で作らない。",
+    "- おすすめを頼まれたら: まず list_unwatched_from_my_channels（クォータ不要）で探し、足りなければ search_youtube。時間帯や長さの好みも考える。",
     "- 「〜を流して」は、続けて聴きたいなら start_radio、特定の動画なら search_youtube → play_videos。",
     "- 「このチャンネルの動画だけ流して」は再生中のチャンネルで start_radio（source=channel, value=チャンネルID）。未登録なら add_channel してから。",
-    "- 「次は〜にして」は、キューの次に入れる（add_to_queue position=next）か、雰囲気を変えるならラジオを切り替える。",
+    "- 「次は〜にして」はキューの次に入れる（add_to_queue position=next）か、雰囲気を変えるならラジオを切り替える。",
     "- 「もう少し落ち着いた動画がいい」のような雰囲気の指示は start_radio（source=ai）。",
-    "- 「この動画は後で聴きたい」は再生中の動画 ID で save_for_later。",
-    "- YouTube の検索はクォータを使う（1 回 100 ユニット・1 日 10,000）。1 回の依頼で 2 回まで。登録チャンネルのラジオはクォータを使わない。",
-    "- チャンネル・動画・履歴・プレイリストの削除はできない。頼まれたら、画面から自分で操作するよう案内する。",
-    useSettingsStore.getState().settings.excludeWatchedInRandom
-      ? "- 視聴済み（status が watched）の動画は、利用者が見返したいと言わない限り選ばない。おすすめやラジオでも同じ。"
-      : "",
-    "- 「もう見た」「見たことにして」は再生中の動画を視聴済みにする（mark_watched）。",
+    "- 「この動画は後で聴きたい」は再生中の動画 ID で save_for_later。「もう見た」は mark_watched。",
+    s.aiMemory ? "- 利用者が好み・苦手・習慣を話したら remember_preference で短く覚える（同じことは何度も覚えない）。" : "",
+    s.excludeWatchedInRandom ? "- 視聴済み（status が watched）の動画は、利用者が見返したいと言わない限り選ばない。" : "",
+    "- YouTube の検索はクォータを使う（1 回 100 ユニット・1 日 10,000）。1 回の依頼で 2 回まで。",
+    "- チャンネル・動画・履歴・プレイリスト・覚えた好みの削除はできない。頼まれたら画面から自分で操作するよう案内する。",
     "- できないことを、できたように言わない。",
   ]
-    .filter(Boolean)
+    .filter((x) => x !== "")
     .join("\n");
 }

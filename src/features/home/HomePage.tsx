@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Clock, Heart, History, KeyRound, Loader2, PlayCircle, Radio, Sparkles, Tv } from "lucide-react";
+import { Bot, Clock, Heart, History, KeyRound, Loader2, Play, PlayCircle, Radio, Sparkles, Tv } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import { PageHeader, Section } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { VideoShelf } from "@/components/video/VideoCard";
-import { recommendationQueries } from "@/features/ai-director/aiHelpers";
+import { VideoCard, VideoShelf } from "@/components/video/VideoCard";
+import { recommendForMe, type RecommendationResult } from "@/features/ai-director/aiHelpers";
 import { usePlayerStore } from "@/features/player/playerStore";
 import { errorMessage } from "@/lib/errors";
+import { formatRelative } from "@/lib/format";
 import { ipc } from "@/lib/ipc";
 import { useApiKeyStore } from "@/stores/apiKeyStore";
 import { useLibraryStore } from "@/stores/libraryStore";
-import { useSettingsStore } from "@/stores/settingsStore";
 import type { HomeFeed, Video } from "@/types/youtube";
 import styles from "./HomePage.module.css";
 
@@ -25,7 +25,7 @@ function greeting(now = new Date()): string {
 }
 
 /** AI のおすすめはクォータを使うので、アプリを開いている間は結果を使い回す */
-let aiCache: { queries: string[]; videos: Video[] } | null = null;
+let aiCache: (RecommendationResult & { at: number }) | null = null;
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -127,9 +127,8 @@ export function HomePage() {
   );
 }
 
-function AiRecommendations({ enabled, recent }: { enabled: boolean; recent: Video[] }) {
+function AiRecommendations({ enabled }: { enabled: boolean; recent: Video[] }) {
   const navigate = useNavigate();
-  const channels = useLibraryStore((s) => s.channels);
   const startStation = usePlayerStore((s) => s.startStation);
   const [state, setState] = useState(aiCache);
   const [loading, setLoading] = useState(false);
@@ -139,19 +138,14 @@ function AiRecommendations({ enabled, recent }: { enabled: boolean; recent: Vide
     setLoading(true);
     setError(null);
     try {
-      const queries = await recommendationQueries(
-        recent.map((v) => v.title),
-        channels.map((c) => c.title),
-      );
-      if (!queries) {
-        setError("AI からおすすめを受け取れませんでした。AI ディレクターの設定（接続テスト）を確認してください");
+      const r = await recommendForMe(12);
+      if (!r.items.length) {
+        setError("おすすめできる動画が見つかりませんでした。チャンネルを登録するか、AI ディレクターの設定（接続テスト）を確認してください");
         return;
       }
-      const r = await ipc.ytSearch(queries[0]!, { kind: "video", maxResults: 16 });
-      const seen = new Set(recent.map((v) => v.id));
-      const skipWatched = useSettingsStore.getState().settings.excludeWatchedInRandom;
-      aiCache = { queries, videos: r.videos.filter((v) => !seen.has(v.id) && !v.isShort && !(skipWatched && v.watchStatus === "watched")) };
+      aiCache = { ...r, at: Date.now() };
       setState(aiCache);
+      if (r.fallback) setError("AI に選んでもらえなかったので、マイチャンネルの未視聴から並べています");
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -162,40 +156,54 @@ function AiRecommendations({ enabled, recent }: { enabled: boolean; recent: Vide
   return (
     <Section
       title="AI のおすすめ"
-      description={state ? `検索語: ${state.queries.join("、")}` : "再生履歴と登録チャンネルから AI ディレクターが選びます"}
+      description={
+        state?.theme
+          ? `${state.theme}（${formatRelative(new Date(state.at).toISOString())}に選びました）`
+          : "あなたの視聴傾向・時間帯・覚えた好みから、AI ディレクターが理由つきで選びます"
+      }
       actions={
         state ? (
           <div className={styles.actions}>
             <Button size="sm" variant="ghost" loading={loading} onClick={() => void run()}>
               選び直す
             </Button>
+            <Button size="sm" icon={<Play size={13} />} onClick={() => void usePlayerStore.getState().playNow(state.items.map((i) => i.video), "ai")}>
+              すべて再生
+            </Button>
             <Button
               size="sm"
               icon={<Radio size={13} />}
-              onClick={() => void startStation({ name: "AI のおすすめラジオ", config: { source: "ai", prompt: state.queries.join("、") } })}
+              onClick={() => void startStation({ name: state.theme ? `AI: ${state.theme}` : "AI のおすすめラジオ", config: { source: "ai", prompt: state.theme ?? state.queries.join("、") } })}
             >
-              ラジオで流す
+              この雰囲気でラジオ
             </Button>
           </div>
         ) : undefined
       }
     >
-      {state?.videos.length ? (
-        <VideoShelf videos={state.videos} />
+      {error && state && <p className={styles.note}>{error}</p>}
+      {state?.items.length ? (
+        <div className={styles.recShelf}>
+          {state.items.map((i) => (
+            <div key={i.video.id} className={styles.recItem}>
+              <VideoCard video={i.video} meta={i.reason ? `💡 ${i.reason}` : undefined} />
+            </div>
+          ))}
+        </div>
       ) : (
         <EmptyState
           compact
           icon={Sparkles}
-          title={error ?? (recent.length || channels.length ? "あなた向けの動画を AI に探してもらえます" : "再生履歴やチャンネルが増えると精度が上がります")}
+          title={error ?? "あなた向けの動画を AI に選んでもらえます"}
           action={
             loading ? (
-              <Button disabled icon={<Loader2 size={14} />}>
+              <Button disabled icon={<Loader2 size={14} className={styles.spin} />}>
                 考えています…
               </Button>
             ) : enabled ? (
               <div className={styles.actions}>
                 <Button icon={<Sparkles size={14} />} onClick={() => void run()}>
-                  おすすめを探す
+                  おすすめを選んでもらう
                 </Button>
                 <Button variant="ghost" icon={<Bot size={14} />} onClick={() => navigate("/ai")}>
                   相談する

@@ -33,6 +33,10 @@ export interface AppSettings {
   markWatchedSkips: boolean;
   highlightWatched: boolean;
   excludeWatchedInRandom: boolean;
+  aiUseProfile: boolean;
+  aiMemory: boolean;
+  aiStreaming: boolean;
+  aiRecommendSearch: boolean;
 }
 
 export type AiProviderId = "ollama" | "lmstudio" | "claude" | "gemini" | "groq" | "openrouter" | "openai" | "custom";
@@ -57,6 +61,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   markWatchedSkips: true,
   highlightWatched: true,
   excludeWatchedInRandom: true,
+  aiUseProfile: true,
+  aiMemory: true,
+  aiStreaming: true,
+  aiRecommendSearch: true,
 };
 
 export const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;

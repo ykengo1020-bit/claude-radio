@@ -184,3 +184,50 @@
   align-items: center;
   gap: var(--space-3);
 }
+
+.memories {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.memoriesHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+.testLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.memory {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.memory:hover {
+  background: var(--fill-subtle);
+}
+.memoryText {
+  flex: 1;
+  font-size: var(--text-sm);
+}
+.memoryAdd {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.preview {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  max-height: 60vh;
+  overflow: auto;
+}

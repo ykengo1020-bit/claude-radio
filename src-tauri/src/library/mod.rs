@@ -3,6 +3,7 @@
 
 pub mod channels;
 pub mod playlists;
+pub mod profile;
 pub mod queue;
 pub mod stations;
 pub mod watch;

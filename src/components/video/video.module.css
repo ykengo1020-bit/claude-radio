@@ -155,6 +155,10 @@
   font-size: var(--text-sm);
 }
 .cardMeta {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
   color: var(--text-tertiary);
   font-size: var(--text-xs);
 }

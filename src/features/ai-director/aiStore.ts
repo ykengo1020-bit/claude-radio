@@ -1,41 +1,61 @@
+/**
+ * AI ディレクターの会話（ChatGPT のような複数の会話・返事の逐次表示・停止・作り直し・編集）。
+ * 会話は SQLite に保存し、アプリを閉じても続きから話せる。
+ */
 import { create } from "zustand";
 
 import { errorMessage } from "@/lib/errors";
-import { ipc } from "@/lib/ipc";
+import { aiChatStream, ipc } from "@/lib/ipc";
 import { useSettingsStore } from "@/stores/settingsStore";
-import type { ChatMessage, StoredMessage } from "@/types/ai";
-import { executeTool, systemPrompt, TOOL_DEFS } from "./tools";
+import type { ChatMessage, ChatResponse, ConversationSummary, StoredMessage } from "@/types/ai";
+import { executeTool, systemPrompt, toolDefs } from "./tools";
 
-/** 画面表示用のメッセージ（ツール結果には画面用の説明を付ける） */
+/** 画面表示用のメッセージ */
 export interface UiMessage extends ChatMessage {
   key: string;
+  /** DB 上の ID（保存後に付く。作り直し・編集で使う） */
+  dbId?: number;
   provider?: string | null;
   model?: string | null;
   /** ツール結果の画面用説明 */
   summary?: string;
   ok?: boolean;
+  /** 途中で止めた返事 */
+  cancelled?: boolean;
 }
 
 interface AiState {
-  conversationId: number | null;
+  conversations: ConversationSummary[];
+  activeId: number | null;
   messages: UiMessage[];
   loading: boolean;
   sending: boolean;
+  /** 返事の途中（ストリーミング中の文字） */
+  streamingText: string;
   error: string | null;
   notice: string | null;
-  load: () => Promise<void>;
-  send: (text: string) => Promise<void>;
+
+  init: () => Promise<void>;
+  open: (id: number) => Promise<void>;
   newConversation: () => Promise<void>;
+  rename: (id: number, title: string) => Promise<void>;
+  remove: (id: number) => Promise<void>;
+  send: (text: string) => Promise<void>;
+  stop: () => void;
+  /** 最後の返事を作り直す */
+  regenerate: () => Promise<void>;
+  /** 最後の自分の発言を書き直して送り直す */
+  editLast: (text: string) => Promise<void>;
   dismissError: () => void;
 }
 
-/** AI に送る履歴の最大件数（長くなりすぎないように） */
-const HISTORY_LIMIT = 30;
-/** 1 回の依頼で AI がツールを呼べる最大往復数 */
-const MAX_TOOL_ROUNDS = 5;
+const HISTORY_LIMIT = 40;
+const MAX_TOOL_ROUNDS = 6;
 
 let keySeq = 0;
 const nextKey = () => `m${Date.now()}_${keySeq++}`;
+let currentRequestId: string | null = null;
+let stopRequested = false;
 
 function fromStored(m: StoredMessage): UiMessage {
   let summary: string | undefined;
@@ -49,14 +69,14 @@ function fromStored(m: StoredMessage): UiMessage {
       /* 表示用の説明が無いだけ */
     }
   }
-  return { ...m, key: `s${m.id}`, summary, ok };
+  return { ...m, key: `s${m.id}`, dbId: m.id, summary, ok };
 }
 
 function toChat(m: UiMessage): ChatMessage {
   return { role: m.role, content: m.content, toolCalls: m.toolCalls, toolCallId: m.toolCallId, toolName: m.toolName };
 }
 
-/** 直近の履歴を取り出す。先頭が孤立したツール結果にならないよう、user から始める */
+/** 直近の履歴（先頭が孤立したツール結果にならないよう user から始める） */
 function history(messages: UiMessage[]): ChatMessage[] {
   let slice = messages.slice(-HISTORY_LIMIT);
   const firstUser = slice.findIndex((m) => m.role === "user");
@@ -64,73 +84,67 @@ function history(messages: UiMessage[]): ChatMessage[] {
   return slice.map(toChat);
 }
 
-export const useAiStore = create<AiState>((set, get) => ({
-  conversationId: null,
-  messages: [],
-  loading: false,
-  sending: false,
-  error: null,
-  notice: null,
-
-  load: async () => {
-    if (get().conversationId != null || get().loading) return;
-    set({ loading: true });
+export const useAiStore = create<AiState>((set, get) => {
+  const refreshList = async () => {
     try {
-      const c = await ipc.aiGetConversation();
-      set({ conversationId: c.id, messages: c.messages.map(fromStored) });
-    } catch (e) {
-      set({ error: errorMessage(e) });
-    } finally {
-      set({ loading: false });
+      set({ conversations: await ipc.aiConversationList() });
+    } catch {
+      /* 一覧が出ないだけ */
     }
-  },
+  };
 
-  newConversation: async () => {
-    if (get().sending) return;
+  /** メッセージを保存し、DB の ID を付ける */
+  const persist = async (items: UiMessage[], provider?: string, model?: string) => {
+    const id = get().activeId;
+    if (id == null || items.length === 0) return;
     try {
-      const c = await ipc.aiNewConversation();
-      set({ conversationId: c.id, messages: [], error: null, notice: null });
-    } catch (e) {
-      set({ error: errorMessage(e) });
+      const ids = (await ipc.aiAppendMessages(id, items.map(toChat), provider, model)) ?? [];
+      const byKey = new Map(items.map((m, i) => [m.key, ids[i]]));
+      set((s) => ({ messages: s.messages.map((m) => (byKey.get(m.key) != null ? { ...m, dbId: byKey.get(m.key) } : m)) }));
+    } catch {
+      /* 保存失敗は会話を止めない */
     }
-  },
+  };
 
-  dismissError: () => set({ error: null }),
-
-  send: async (text) => {
-    const trimmed = text.trim();
-    if (!trimmed || get().sending) return;
-    await get().load();
-    const conversationId = get().conversationId;
-    if (conversationId == null) return;
-
-    const { aiProvider } = useSettingsStore.getState().settings;
-    // 設定の保存待ちがあれば先に反映する（モデル変更直後の送信対策）
+  /** AI に返事をもらう（ツールを使う場合は結果を返して続ける） */
+  const respond = async () => {
+    const { aiProvider, aiStreaming } = useSettingsStore.getState().settings;
     await useSettingsStore.getState().flush();
-
-    const userMsg: UiMessage = { key: nextKey(), role: "user", content: trimmed };
-    set((s) => ({ messages: [...s.messages, userMsg], sending: true, error: null, notice: null }));
-    const persist = (items: UiMessage[], provider?: string, model?: string) =>
-      ipc.aiAppendMessages(conversationId, items.map(toChat), provider, model).catch(() => {
-        /* 保存失敗は会話を止めない */
-      });
-    void persist([userMsg]);
-
+    stopRequested = false;
+    set({ sending: true, error: null, notice: null, streamingText: "" });
     try {
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-        const res = await ipc.aiChat(
-          { system: systemPrompt(), messages: history(get().messages), tools: round < MAX_TOOL_ROUNDS ? TOOL_DEFS : [] },
-          aiProvider,
-        );
+        if (stopRequested) break;
+        const request = {
+          system: await systemPrompt(),
+          messages: history(get().messages),
+          tools: round < MAX_TOOL_ROUNDS ? toolDefs() : [],
+        };
+        const requestId = `r${Date.now()}_${keySeq++}`;
+        currentRequestId = requestId;
+        const res: ChatResponse = aiStreaming
+          ? await aiChatStream(request, aiProvider, requestId, (d) => set((s) => ({ streamingText: s.streamingText + d })))
+          : await ipc.aiChat(request, aiProvider);
+        currentRequestId = null;
+        set({ streamingText: "" });
         if (res.toolsUnsupported) {
           set({ notice: `このモデル（${res.model}）はアプリの操作に対応していないため、会話だけで答えています。` });
         }
-        const assistant: UiMessage = { ...res.message, key: nextKey(), provider: res.provider, model: res.model };
-        set((s) => ({ messages: [...s.messages, assistant] }));
-        void persist([assistant], res.provider, res.model);
-
-        const calls = res.message.toolCalls ?? [];
-        if (calls.length === 0) break;
+        const cancelled = res.cancelled || stopRequested;
+        const calls = cancelled ? [] : (res.message.toolCalls ?? []);
+        const assistant: UiMessage = {
+          ...res.message,
+          toolCalls: calls,
+          key: nextKey(),
+          provider: res.provider,
+          model: res.model,
+          cancelled,
+        };
+        if (assistant.content.trim() || calls.length) {
+          set((s) => ({ messages: [...s.messages, assistant] }));
+          await persist([assistant], res.provider, res.model);
+        }
+        if (cancelled || calls.length === 0) break;
 
         const results: UiMessage[] = [];
         for (const call of calls) {
@@ -147,12 +161,124 @@ export const useAiStore = create<AiState>((set, get) => ({
           });
         }
         set((s) => ({ messages: [...s.messages, ...results] }));
-        void persist(results);
+        await persist(results);
       }
     } catch (e) {
       set({ error: errorMessage(e) });
     } finally {
-      set({ sending: false });
+      currentRequestId = null;
+      set({ sending: false, streamingText: "" });
+      void refreshList();
     }
-  },
-}));
+  };
+
+  return {
+    conversations: [],
+    activeId: null,
+    messages: [],
+    loading: false,
+    sending: false,
+    streamingText: "",
+    error: null,
+    notice: null,
+
+    init: async () => {
+      if (get().activeId != null || get().loading) {
+        void refreshList();
+        return;
+      }
+      set({ loading: true });
+      try {
+        const c = await ipc.aiGetConversation();
+        set({ activeId: c.id, messages: c.messages.map(fromStored) });
+        await refreshList();
+      } catch (e) {
+        set({ error: errorMessage(e) });
+      } finally {
+        set({ loading: false });
+      }
+    },
+
+    open: async (id) => {
+      if (get().sending || id === get().activeId) return;
+      try {
+        const c = await ipc.aiConversationGet(id);
+        set({ activeId: c.id, messages: c.messages.map(fromStored), error: null, notice: null });
+      } catch (e) {
+        set({ error: errorMessage(e) });
+      }
+    },
+
+    newConversation: async () => {
+      if (get().sending) return;
+      // 空の会話がすでに開いていればそれを使う
+      if (get().messages.length === 0 && get().activeId != null) return;
+      try {
+        const c = await ipc.aiNewConversation();
+        set({ activeId: c.id, messages: [], error: null, notice: null });
+        await refreshList();
+      } catch (e) {
+        set({ error: errorMessage(e) });
+      }
+    },
+
+    rename: async (id, title) => {
+      await ipc.aiConversationRename(id, title);
+      await refreshList();
+    },
+
+    remove: async (id) => {
+      await ipc.aiConversationDelete(id);
+      if (get().activeId === id) set({ activeId: null, messages: [] });
+      await refreshList();
+      if (get().activeId == null) {
+        const next = get().conversations[0];
+        if (next) await get().open(next.id);
+        else await get().newConversation();
+      }
+    },
+
+    send: async (text) => {
+      const trimmed = text.trim();
+      if (!trimmed || get().sending) return;
+      if (get().activeId == null) await get().init();
+      const userMsg: UiMessage = { key: nextKey(), role: "user", content: trimmed };
+      set((s) => ({ messages: [...s.messages, userMsg] }));
+      await persist([userMsg]);
+      await respond();
+    },
+
+    stop: () => {
+      stopRequested = true;
+      if (currentRequestId) void ipc.aiCancel(currentRequestId).catch(() => {});
+    },
+
+    regenerate: async () => {
+      if (get().sending) return;
+      const msgs = get().messages;
+      const lastUser = msgs.map((m) => m.role).lastIndexOf("user");
+      if (lastUser < 0) return;
+      const after = msgs.slice(lastUser + 1);
+      const firstDb = after.find((m) => m.dbId != null)?.dbId;
+      const id = get().activeId;
+      if (firstDb != null && id != null) await ipc.aiConversationTruncate(id, firstDb).catch(() => {});
+      set({ messages: msgs.slice(0, lastUser + 1) });
+      await respond();
+    },
+
+    editLast: async (text) => {
+      const trimmed = text.trim();
+      if (!trimmed || get().sending) return;
+      const msgs = get().messages;
+      const lastUser = msgs.map((m) => m.role).lastIndexOf("user");
+      if (lastUser < 0) return;
+      const from = msgs[lastUser]!.dbId ?? msgs.slice(lastUser).find((m) => m.dbId != null)?.dbId;
+      const id = get().activeId;
+      if (from != null && id != null) await ipc.aiConversationTruncate(id, from).catch(() => {});
+      set({ messages: msgs.slice(0, lastUser) });
+      await get().send(trimmed);
+    },
+
+    dismissError: () => set({ error: null }),
+  };
+});

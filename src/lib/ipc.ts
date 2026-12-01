@@ -9,6 +9,9 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { AppError } from "./errors";
 import type {
+  ConversationSummary,
+  Memory,
+  TasteProfile,
   AiTestResult,
   ChatMessage,
   ChatRequest,
@@ -84,7 +87,18 @@ export const ipc = {
   aiGetConversation: () => call<Conversation>("ai_get_conversation"),
   aiNewConversation: () => call<Conversation>("ai_new_conversation"),
   aiAppendMessages: (conversationId: number, messages: ChatMessage[], provider?: string, model?: string) =>
-    call<void>("ai_append_messages", { conversationId, messages, provider, model }),
+    call<number[]>("ai_append_messages", { conversationId, messages, provider, model }),
+  aiCancel: (requestId: string) => call<void>("ai_cancel", { requestId }),
+  aiProfile: () => call<TasteProfile>("ai_profile"),
+  aiMemoryList: () => call<Memory[]>("ai_memory_list"),
+  aiMemoryAdd: (content: string) => call<number>("ai_memory_add", { content }),
+  aiMemoryDelete: (id: number) => call<void>("ai_memory_delete", { id }),
+  aiMemoryClear: () => call<void>("ai_memory_clear"),
+  aiConversationList: () => call<ConversationSummary[]>("ai_conversation_list"),
+  aiConversationGet: (id: number) => call<Conversation>("ai_conversation_get", { id }),
+  aiConversationRename: (id: number, title: string) => call<void>("ai_conversation_rename", { id, title }),
+  aiConversationDelete: (id: number) => call<void>("ai_conversation_delete", { id }),
+  aiConversationTruncate: (id: number, fromMessageId: number) => call<void>("ai_conversation_truncate", { id, fromMessageId }),
 
   // YouTube
   ytSearch: (query: string, options?: SearchOptions) => call<SearchResults>("yt_search", { query, options }),
@@ -162,6 +176,38 @@ export const ipc = {
     call<Video[]>("radio_local_candidates", { config, excludeIds, limit }),
 };
 
+/**
+ * 返事を少しずつ受け取りながら AI に問い合わせる。
+ * Tauri 外やストリーミング非対応の場合は通常の問い合わせにする。
+ */
+export async function aiChatStream(
+  request: ChatRequest,
+  provider: AiProviderId,
+  requestId: string,
+  onDelta: (text: string) => void,
+): Promise<ChatResponse> {
+  if (!isTauri()) return ipc.aiChat(request, provider);
+  let unlisten: (() => void) | null = null;
+  try {
+    const { listen } = await import("@tauri-apps/api/event");
+    unlisten = await listen<{ requestId: string; text: string }>("ai-stream", (e) => {
+      if (e.payload.requestId === requestId) onDelta(e.payload.text);
+    });
+  } catch {
+    unlisten = null;
+  }
+  try {
+    return await call<ChatResponse>("ai_chat_stream", { request, provider, requestId });
+  } finally {
+    if (unlisten) {
+      const u = unlisten;
+      void Promise.resolve()
+        .then(u)
+        .catch(() => {});
+    }
+  }
+}
+
 /** Ollama のモデルダウンロード進捗を購読する。戻り値で購読解除 */
 export async function onOllamaPullProgress(cb: (p: PullProgress) => void): Promise<() => void> {
   if (!isTauri()) return () => {};
@@ -226,7 +272,10 @@ async function preview<T>(cmd: string, args?: Record<string, unknown>): Promise<
       case "ai_new_conversation":
         return { id: 0, messages: [] };
       case "ai_append_messages":
-        return undefined;
+        return [];
+      case "ai_conversation_list":
+      case "ai_memory_list":
+        return [];
       case "ollama_status":
         return { running: false, version: null, models: [] };
       case "home_feed":

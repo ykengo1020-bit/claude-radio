@@ -71,6 +71,14 @@ pub struct AppSettings {
     pub highlight_watched: bool,
     /// シャッフル・ラジオ・AI の選曲で、指定しない限り視聴済みを流さない
     pub exclude_watched_in_random: bool,
+    /// AI にアプリ内の視聴データ（履歴・チャンネル・お気に入りなど）を渡す
+    pub ai_use_profile: bool,
+    /// AI が会話から好みを覚える
+    pub ai_memory: bool,
+    /// AI の返事を少しずつ表示する
+    pub ai_streaming: bool,
+    /// AI のおすすめで YouTube 検索も使う（クォータを使う）
+    pub ai_recommend_search: bool,
 }
 
 impl Default for AppSettings {
@@ -95,6 +103,10 @@ impl Default for AppSettings {
             mark_watched_skips: true,
             highlight_watched: true,
             exclude_watched_in_random: true,
+            ai_use_profile: true,
+            ai_memory: true,
+            ai_streaming: true,
+            ai_recommend_search: true,
         }
     }
 }

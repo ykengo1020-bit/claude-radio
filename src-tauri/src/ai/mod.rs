@@ -11,6 +11,7 @@ mod anthropic;
 pub mod ollama;
 mod openai;
 pub mod store;
+pub mod stream;
 
 use std::time::Duration;
 
@@ -92,6 +93,9 @@ pub struct ChatResponse {
     pub model: String,
     /// モデルがツールに対応しておらず、ツールなしで答えた
     pub tools_unsupported: bool,
+    /// 利用者が途中で止めた
+    #[serde(default)]
+    pub cancelled: bool,
 }
 
 // ── 接続先の定義 ──────────────────────────────────────────
@@ -272,7 +276,7 @@ pub async fn chat(r: &Resolved, req: &ChatRequest) -> AppResult<ChatResponse> {
         ApiKind::Anthropic => (anthropic::chat(r, req).await?, false),
         ApiKind::OpenAi => openai::chat(r, req).await?,
     };
-    Ok(ChatResponse { message, provider: r.def.id.to_string(), model: r.model.clone(), tools_unsupported })
+    Ok(ChatResponse { message, provider: r.def.id.to_string(), model: r.model.clone(), tools_unsupported, cancelled: false })
 }
 
 pub async fn list_models(r: &Resolved) -> AppResult<Vec<String>> {

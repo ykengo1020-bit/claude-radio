@@ -20,7 +20,7 @@ pub async fn chat(r: &Resolved, req: &ChatRequest) -> AppResult<(ChatMessage, bo
     }
 }
 
-fn looks_like_no_tool_support(msg: &str) -> bool {
+pub(super) fn looks_like_no_tool_support(msg: &str) -> bool {
     let m = msg.to_lowercase();
     m.contains("does not support tools")
         || m.contains("tool use is not supported")
@@ -34,11 +34,7 @@ async fn send(r: &Resolved, req: &ChatRequest, with_tools: bool) -> AppResult<Ch
 
     let mut body = json!({ "model": r.model, "messages": messages, "stream": false });
     if with_tools {
-        body["tools"] = req
-            .tools
-            .iter()
-            .map(|t| json!({ "type": "function", "function": { "name": t.name, "description": t.description, "parameters": t.parameters } }))
-            .collect();
+        body["tools"] = tool_defs(&req.tools);
     }
 
     let mut rb = http()?.post(format!("{}/chat/completions", r.base_url)).json(&body);
@@ -63,7 +59,7 @@ async fn send(r: &Resolved, req: &ChatRequest, with_tools: bool) -> AppResult<Ch
     from_response(&v)
 }
 
-fn to_messages(messages: &[ChatMessage], with_tools: bool) -> Vec<Value> {
+pub(super) fn to_messages(messages: &[ChatMessage], with_tools: bool) -> Vec<Value> {
     let mut out = Vec::new();
     for m in messages {
         match m.role {
@@ -101,6 +97,13 @@ fn to_messages(messages: &[ChatMessage], with_tools: bool) -> Vec<Value> {
         }
     }
     out
+}
+
+pub(super) fn tool_defs(tools: &[super::ToolDef]) -> Value {
+    tools
+        .iter()
+        .map(|t| json!({ "type": "function", "function": { "name": t.name, "description": t.description, "parameters": t.parameters } }))
+        .collect()
 }
 
 fn from_response(v: &Value) -> AppResult<ChatMessage> {

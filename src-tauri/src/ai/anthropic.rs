@@ -7,10 +7,10 @@ use crate::error::AppResult;
 
 pub const VERSION: &str = "2023-06-01";
 
-pub async fn chat(r: &Resolved, req: &ChatRequest) -> AppResult<ChatMessage> {
+pub(super) fn request_body(r: &Resolved, req: &ChatRequest) -> Value {
     let mut body = json!({
         "model": r.model,
-        "max_tokens": 1024,
+        "max_tokens": 2048,
         "system": req.system,
         "messages": to_messages(&req.messages),
     });
@@ -21,6 +21,11 @@ pub async fn chat(r: &Resolved, req: &ChatRequest) -> AppResult<ChatMessage> {
             .map(|t| json!({ "name": t.name, "description": t.description, "input_schema": t.parameters }))
             .collect();
     }
+    body
+}
+
+pub async fn chat(r: &Resolved, req: &ChatRequest) -> AppResult<ChatMessage> {
+    let body = request_body(r, req);
 
     let res = http()?
         .post(format!("{}/messages", r.base_url))
