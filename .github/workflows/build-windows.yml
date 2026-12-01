@@ -5,13 +5,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -41,3 +44,17 @@ jobs:
           name: ClaudeRadio-windows
           path: out/*
           retention-days: 30
+
+      - name: Publish to Releases (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Claude Radio（最新ビルド）
+          body: |
+            main ブランチの最新ビルドです（${{ github.sha }}）。
+            - **ClaudeRadio-portable.exe** … インストール不要。ダブルクリックで起動
+            - **Claude Radio_x.x.x_x64-setup.exe** … インストーラー（デスクトップとスタートメニューにアイコンを作成）
+            - **.msi** … 別形式のインストーラー
+          prerelease: false
+          make_latest: true
+          files: out/*
