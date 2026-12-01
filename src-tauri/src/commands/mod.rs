@@ -4,3 +4,5 @@
 pub mod app;
 pub mod settings;
 pub mod ai;
+pub mod library;
+pub mod youtube;

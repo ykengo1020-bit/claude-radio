@@ -19,6 +19,7 @@
 }
 .artwork {
   flex: none;
+  border: none;
   display: grid;
   place-items: center;
   width: 48px;
@@ -108,4 +109,23 @@
   align-items: center;
   gap: var(--space-1);
   width: 140px;
+}
+
+.artwork {
+  padding: 0;
+  cursor: pointer;
+}
+.station {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

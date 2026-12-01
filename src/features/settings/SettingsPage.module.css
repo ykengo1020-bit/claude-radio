@@ -155,3 +155,19 @@
   background: var(--fill-hover);
   color: var(--text-primary);
 }
+
+.quotaBar {
+  width: 160px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--fill-active);
+  overflow: hidden;
+}
+.quotaBar span {
+  display: block;
+  height: 100%;
+  background: var(--success);
+}
+.quotaBar span[data-high] {
+  background: var(--warning);
+}

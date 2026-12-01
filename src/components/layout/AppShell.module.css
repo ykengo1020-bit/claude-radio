@@ -19,7 +19,7 @@
   width: 100%;
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--space-8) var(--space-10) var(--space-12);
+  padding: var(--space-8) var(--space-10) calc(var(--space-12) + var(--pip-space));
 }
 .previewBanner {
   padding: var(--space-2) var(--space-10);

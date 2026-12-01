@@ -10,7 +10,7 @@ import { useAiStore, type UiMessage } from "./aiStore";
 import { modelFor, PROVIDERS, providerInfo } from "./providers";
 import styles from "./AiDirectorPage.module.css";
 
-const EXAMPLES = ["音量を30にして", "ラジオの画面を開いて", "作業用に落ち着いた設定にして", "テーマをライトにして"];
+const EXAMPLES = ["Minecraft の雑談配信を探して", "東方の音楽を流して", "30 分以上のゲーム実況を探して", "落ち着いたラジオを流して", "この動画は後で聴きたい", "次は音楽にして"];
 
 export function AiDirectorPage() {
   const navigate = useNavigate();
@@ -83,7 +83,7 @@ export function AiDirectorPage() {
             </div>
             <p className={styles.welcomeTitle}>何を流しましょうか？</p>
             <p className={styles.welcomeText}>
-              話しかけるだけで、アプリを操作できます。動画の検索・再生は次のアップデートで使えるようになります。
+              話しかけるだけで、番組探し・再生・ラジオの選局・キューの操作を任せられます。
             </p>
             <div className={styles.examples}>
               {EXAMPLES.map((e) => (

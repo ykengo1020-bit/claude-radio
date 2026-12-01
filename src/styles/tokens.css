@@ -108,6 +108,8 @@
   --sidebar-width: 232px;
   --player-height: 80px;
   --content-max: 1200px;
+  /* 小さな動画プレイヤーのぶんの下余白（PlayerHost が設定） */
+  --pip-space: 0px;
 
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur-fast: 120ms;

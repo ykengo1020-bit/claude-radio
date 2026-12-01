@@ -11,6 +11,7 @@ use crate::error::AppResult;
 const MIGRATIONS: &[(i64, &str)] = &[
     (1, include_str!("migrations/0001_init.sql")),
     (2, include_str!("migrations/0002_ai_tool_messages.sql")),
+    (3, include_str!("migrations/0003_library.sql")),
 ];
 
 pub fn open(path: &Path) -> AppResult<Connection> {
@@ -42,6 +43,15 @@ fn migrate(conn: &mut Connection) -> AppResult<()> {
         log::info!("DB migrated to version {version}");
     }
     Ok(())
+}
+
+/// テスト用: 全マイグレーション適用済みのメモリ DB
+#[cfg(test)]
+pub fn test_conn() -> Connection {
+    let mut conn = Connection::open_in_memory().unwrap();
+    configure(&conn).unwrap();
+    migrate(&mut conn).unwrap();
+    conn
 }
 
 #[cfg(test)]

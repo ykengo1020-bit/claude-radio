@@ -47,6 +47,25 @@ const SLEEP_OPTIONS: Option<number>[] = [0, 15, 30, 45, 60, 90, 120].map((m) => 
   label: m === 0 ? "オフ" : formatMinutes(m),
 }));
 
+function QuotaRow() {
+  const [q, setQ] = useState<{ usedToday: number; dailyLimit: number } | null>(null);
+  useEffect(() => {
+    ipc.ytQuota().then(setQ).catch(() => {});
+  }, []);
+  const pct = q ? Math.min(100, Math.round((q.usedToday / q.dailyLimit) * 100)) : 0;
+  return (
+    <SettingsRow
+      label="今日の YouTube API 使用量"
+      description="1 日 10,000 ユニット。日本時間の 17 時ごろにリセットされます。検索は 1 回 100、それ以外はほぼ 1 です"
+      value={q ? `${q.usedToday.toLocaleString()} / ${q.dailyLimit.toLocaleString()}（${pct}%）` : undefined}
+    >
+      <div className={styles.quotaBar}>
+        <span style={{ width: `${pct}%` }} data-high={pct >= 80 || undefined} />
+      </div>
+    </SettingsRow>
+  );
+}
+
 export function SettingsPage() {
   const s = useSettingsStore((st) => st.settings);
   const update = useSettingsStore((st) => st.update);
@@ -73,6 +92,7 @@ export function SettingsPage() {
           placeholder="AIza..."
           helpUrl="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
         />
+        <QuotaRow />
       </SettingsGroup>
 
       <AiSettings />

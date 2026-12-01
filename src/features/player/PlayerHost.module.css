@@ -1,0 +1,185 @@
+/* 大きな表示: メイン領域を覆う背景＋情報。動画本体（.video）は同じ寸法で上に重ねる */
+.stage,
+.video[data-mode="large"] {
+  --np-left: calc(var(--sidebar-width) + var(--space-10));
+  --np-right: var(--space-10);
+  --np-top: var(--space-8);
+  --np-width: calc(100vw - var(--np-left) - var(--np-right));
+  --np-height: min(calc(var(--np-width) * 9 / 16), calc(100vh - var(--player-height) - var(--np-top) - 150px));
+}
+.stage[data-queue],
+.video[data-mode="large"][data-queue] {
+  --np-right: calc(360px + var(--space-8));
+}
+
+.stage {
+  position: fixed;
+  top: 0;
+  left: var(--sidebar-width);
+  right: 0;
+  bottom: var(--player-height);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--np-top) var(--np-right) 0 var(--space-10);
+  background: var(--bg-app);
+  animation: fade var(--dur) var(--ease);
+}
+.stageVideoSpace {
+  flex: none;
+  width: calc(var(--np-height) * 16 / 9);
+  max-width: 100%;
+  height: var(--np-height);
+}
+.stageInfo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: calc(var(--np-height) * 16 / 9);
+  max-width: 100%;
+  margin-top: var(--space-5);
+}
+.stageText {
+  flex: 1;
+  min-width: 0;
+}
+.stageTitle {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.stageMeta {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+}
+.stationLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+.linkButton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.linkButton:hover {
+  color: var(--text-primary);
+}
+
+/* 動画本体 */
+.video {
+  position: fixed;
+  z-index: 40;
+  overflow: hidden;
+  background: #000;
+  transition: width var(--dur) var(--ease), height var(--dur) var(--ease), left var(--dur) var(--ease),
+    top var(--dur) var(--ease), border-radius var(--dur);
+}
+.frame,
+.frame > div,
+.frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.video[data-mode="hidden"] {
+  /* 再生するものが無いときは画面外に置く（プレイヤーは破棄しない） */
+  left: -10000px;
+  top: 0;
+  width: 356px;
+  height: 200px;
+}
+/* 小さな表示（YouTube の規約に合わせて 200px 以上を保つ） */
+.video[data-mode="small"] {
+  right: var(--space-5);
+  bottom: calc(var(--player-height) + var(--space-4));
+  width: 356px;
+  height: 200px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+}
+.video[data-mode="small"][data-queue] {
+  right: calc(360px + var(--space-5));
+}
+.video[data-mode="large"] {
+  top: var(--np-top);
+  left: calc(var(--np-left) + (var(--np-width) - var(--np-height) * 16 / 9) / 2);
+  width: calc(var(--np-height) * 16 / 9);
+  max-width: var(--np-width);
+  height: var(--np-height);
+  border-radius: var(--radius-lg);
+}
+.smallBar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  opacity: 0;
+  transition: opacity var(--dur-fast);
+}
+.smallBar button {
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+.video:hover .smallBar {
+  opacity: 1;
+}
+.error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* キュー */
+.queue {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: var(--player-height);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  background: var(--bg-sidebar);
+  border-left: 1px solid var(--border);
+  animation: slide var(--dur) var(--ease);
+}
+.queueHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-3) var(--space-2) var(--space-4);
+}
+.queueTitle {
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}

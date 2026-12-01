@@ -17,6 +17,28 @@ import type {
   OllamaStatus,
   PullProgress,
 } from "@/types/ai";
+import type {
+  Category,
+  Channel,
+  ChannelInfo,
+  HistoryEntry,
+  HomeFeed,
+  Playlist,
+  PlaylistInfo,
+  PlaySource,
+  QueueView,
+  QuotaInfo,
+  RefreshResult,
+  RepeatMode,
+  ResolveResult,
+  SearchOptions,
+  SearchResults,
+  Station,
+  StationConfig,
+  Video,
+  WatchCounts,
+  WatchFilter,
+} from "@/types/youtube";
 import {
   DEFAULT_SETTINGS,
   type AiProviderId,
@@ -63,6 +85,79 @@ export const ipc = {
   aiNewConversation: () => call<Conversation>("ai_new_conversation"),
   aiAppendMessages: (conversationId: number, messages: ChatMessage[], provider?: string, model?: string) =>
     call<void>("ai_append_messages", { conversationId, messages, provider, model }),
+
+  // YouTube
+  ytSearch: (query: string, options?: SearchOptions) => call<SearchResults>("yt_search", { query, options }),
+  ytVideos: (ids: string[]) => call<Video[]>("yt_videos", { ids }),
+  ytChart: (categoryId?: string, max?: number) => call<Video[]>("yt_chart", { categoryId, max }),
+  ytPlaylist: (id: string, pageToken?: string) =>
+    call<{ info: PlaylistInfo | null; videos: Video[]; nextPageToken: string | null }>("yt_playlist", { id, pageToken }),
+  ytQuota: () => call<QuotaInfo>("yt_quota"),
+  ytResolve: (input: string) => call<ResolveResult>("yt_resolve", { input }),
+  ytChannelInfo: (id: string) => call<ChannelInfo>("yt_channel_info", { id }),
+
+  // チャンネル
+  channelAdd: (input: string) => call<{ channel: ChannelInfo; videoCount: number }>("channel_add", { input }),
+  channelRefresh: (force = false) => call<RefreshResult>("channel_refresh", { force }),
+  channelFetchMore: (id: string, pageToken?: string) =>
+    call<{ videos: Video[]; nextPageToken: string | null }>("channel_fetch_more", { id, pageToken }),
+  channelList: () => call<Channel[]>("channel_list"),
+  channelUpdate: (id: string, patch: { note?: string; excludeFromRadio?: boolean; categoryIds?: number[] }) =>
+    call<void>("channel_update", { id, patch }),
+  channelRemove: (id: string) => call<void>("channel_remove", { id }),
+  channelVideos: (id: string, limit?: number, offset?: number) => call<Video[]>("channel_videos", { id, limit, offset }),
+  categoryList: () => call<Category[]>("category_list"),
+  categoryCreate: (name: string, color?: string) => call<number>("category_create", { name, color }),
+  categoryRename: (id: number, name: string) => call<void>("category_rename", { id, name }),
+  categoryDelete: (id: number) => call<void>("category_delete", { id }),
+
+  // 視聴状態・履歴
+  watchProgress: (videoId: string, position: number, duration: number, historyId: number | null, source: PlaySource) =>
+    call<{ status: string; progress: number; historyId: number | null }>("watch_progress", {
+      videoId,
+      position,
+      duration,
+      historyId,
+      source,
+    }),
+  watchEnded: (videoId: string) => call<void>("watch_ended", { videoId }),
+  watchSetStatus: (ids: string[], status: "watched" | "unwatched") => call<number>("watch_set_status", { ids, status }),
+  watchList: (filter: WatchFilter) => call<Video[]>("watch_list", { filter }),
+  watchCounts: (filter: WatchFilter) => call<WatchCounts>("watch_counts", { filter }),
+  historyList: (limit?: number, offset?: number) => call<HistoryEntry[]>("history_list", { limit, offset }),
+  historyClear: () => call<void>("history_clear"),
+  homeFeed: () => call<HomeFeed>("home_feed"),
+  videosGet: (ids: string[]) => call<Video[]>("videos_get", { ids }),
+
+  // ライブラリ
+  favoriteSet: (videoId: string, on: boolean) => call<void>("favorite_set", { videoId, on }),
+  favoritesList: () => call<Video[]>("favorites_list"),
+  playlistList: () => call<Playlist[]>("playlist_list"),
+  playlistItems: (id: number) => call<Video[]>("playlist_items", { id }),
+  playlistCreate: (name: string, videoIds: string[]) => call<number>("playlist_create", { name, videoIds }),
+  playlistAddVideos: (id: number, videoIds: string[]) => call<number>("playlist_add_videos", { id, videoIds }),
+  watchLaterAdd: (videoIds: string[]) => call<number>("watch_later_add", { videoIds }),
+  playlistRemoveVideo: (id: number, videoId: string) => call<void>("playlist_remove_video", { id, videoId }),
+  playlistDelete: (id: number) => call<void>("playlist_delete", { id }),
+  playlistImport: (youtubeId: string) => call<number>("playlist_import", { youtubeId }),
+
+  // キュー
+  queueGet: () => call<QueueView>("queue_get"),
+  queueAdd: (videoIds: string[], mode: "end" | "next" | "now" = "end", addedBy: "user" | "auto" | "ai" = "user") =>
+    call<QueueView>("queue_add", { videoIds, mode, addedBy }),
+  queueRemove: (itemId: number) => call<QueueView>("queue_remove", { itemId }),
+  queueMove: (itemId: number, toIndex: number) => call<QueueView>("queue_move", { itemId, toIndex }),
+  queueSetCurrent: (itemId: number | null) => call<unknown>("queue_set_current", { itemId }),
+  queueSetMode: (shuffle?: boolean, repeat?: RepeatMode) => call<QueueView>("queue_set_mode", { shuffle, repeat }),
+  queueClear: (mode: "all" | "played" | "upcoming") => call<QueueView>("queue_clear", { mode }),
+
+  // ラジオ局
+  stationList: () => call<Station[]>("station_list"),
+  stationSave: (id: number | null, name: string, config: StationConfig) => call<number>("station_save", { id, name, config }),
+  stationTouch: (id: number) => call<void>("station_touch", { id }),
+  stationDelete: (id: number) => call<void>("station_delete", { id }),
+  radioLocalCandidates: (config: StationConfig, excludeIds: string[], limit?: number) =>
+    call<Video[]>("radio_local_candidates", { config, excludeIds, limit }),
 };
 
 /** Ollama のモデルダウンロード進捗を購読する。戻り値で購読解除 */
@@ -126,6 +221,22 @@ async function preview<T>(cmd: string, args?: Record<string, unknown>): Promise<
         return undefined;
       case "ollama_status":
         return { running: false, version: null, models: [] };
+      case "home_feed":
+        return { continueWatching: [], newFromChannels: [], unwatched: [], recent: [], favorites: [] };
+      case "queue_get":
+        return { items: [], currentId: null, shuffle: false, repeat: "off" };
+      case "channel_list":
+      case "category_list":
+      case "station_list":
+      case "playlist_list":
+      case "favorites_list":
+      case "history_list":
+      case "watch_list":
+        return [];
+      case "watch_counts":
+        return { unwatched: 0, inProgress: 0, watched: 0 };
+      case "yt_quota":
+        return { usedToday: 0, dailyLimit: 10000 };
       case "set_api_key":
       case "delete_api_key":
         throw new AppError("preview", "APIキーはデスクトップアプリでのみ保存できます");

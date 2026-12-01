@@ -1,6 +1,6 @@
 [package]
 name = "claude-radio"
-version = "0.2.0"
+version = "0.3.0"
 description = "Claude Radio — YouTubeを、自分だけのラジオ局に。"
 authors = ["Claude Radio"]
 edition = "2021"

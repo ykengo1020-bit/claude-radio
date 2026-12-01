@@ -2,7 +2,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--player-height) - var(--space-8) - var(--space-12));
+  height: calc(100vh - var(--player-height) - var(--space-8) - var(--space-12) - var(--pip-space));
   min-height: 420px;
 }
 

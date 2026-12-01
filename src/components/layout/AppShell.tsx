@@ -6,6 +6,10 @@ import { registerNavigator, setCurrentPath } from "@/app/navigation";
 import { SCREENS } from "@/app/screens";
 import { Toaster } from "@/components/ui/Toaster";
 import { isTauri } from "@/lib/ipc";
+import { PlayerHost } from "@/features/player/PlayerHost";
+import { usePlayerStore } from "@/features/player/playerStore";
+import { useLibraryStore } from "@/stores/libraryStore";
+import { useChannelRefresh } from "./useChannelRefresh";
 import { MiniPlayer } from "./MiniPlayer";
 import { Sidebar } from "./Sidebar";
 import styles from "./AppShell.module.css";
@@ -13,6 +17,11 @@ import styles from "./AppShell.module.css";
 export function AppShell({ children }: { children: ReactNode }) {
   useScreenShortcuts();
   useNavigationBridge();
+  useChannelRefresh();
+  useEffect(() => {
+    void usePlayerStore.getState().init();
+    void useLibraryStore.getState().load();
+  }, []);
   return (
     <div className={styles.shell}>
       <Sidebar />
@@ -24,6 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <div className={styles.content}>{children}</div>
       </main>
+      <PlayerHost />
       <MiniPlayer />
       <Toaster />
     </div>
@@ -35,6 +45,14 @@ function useScreenShortcuts() {
   const navigate = useNavigate();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // スペースキーで再生・一時停止（入力欄では無効）
+      const t = e.target as HTMLElement;
+      const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable;
+      if (e.code === "Space" && !typing && !e.ctrlKey) {
+        e.preventDefault();
+        usePlayerStore.getState().togglePlay();
+        return;
+      }
       if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
       const n = Number(e.key);
       if (!Number.isInteger(n) || n < 1) return;

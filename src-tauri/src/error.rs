@@ -25,7 +25,6 @@ pub enum AppError {
     #[error("{0}")]
     Api(String),
 
-    #[allow(dead_code)] // Phase 2 以降で使用
     #[error("{0} が見つかりません")]
     NotFound(String),
 

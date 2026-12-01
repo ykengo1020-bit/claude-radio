@@ -132,9 +132,10 @@ export const useAiStore = create<AiState>((set, get) => ({
         const calls = res.message.toolCalls ?? [];
         if (calls.length === 0) break;
 
-        const results: UiMessage[] = calls.map((call) => {
-          const r = executeTool(call);
-          return {
+        const results: UiMessage[] = [];
+        for (const call of calls) {
+          const r = await executeTool(call);
+          results.push({
             key: nextKey(),
             role: "tool",
             // AI に返す内容に画面用の説明も含め、再読み込み後も表示できるようにする
@@ -143,8 +144,8 @@ export const useAiStore = create<AiState>((set, get) => ({
             toolName: call.name,
             summary: r.summary,
             ok: r.ok,
-          };
-        });
+          });
+        }
         set((s) => ({ messages: [...s.messages, ...results] }));
         void persist(results);
       }
