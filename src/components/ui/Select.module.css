@@ -1,0 +1,29 @@
+.wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.select {
+  appearance: none;
+  height: 30px;
+  min-width: 140px;
+  padding: 0 var(--space-8) 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.select:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.select option {
+  background: var(--bg-elevated);
+}
+.chevron {
+  position: absolute;
+  right: var(--space-2);
+  color: var(--text-tertiary);
+  pointer-events: none;
+}

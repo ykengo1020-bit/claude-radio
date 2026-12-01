@@ -1,0 +1,21 @@
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-8);
+  text-align: center;
+}
+.errorIcon {
+  color: var(--danger);
+}
+.title {
+  font-size: var(--text-xl);
+  font-weight: 650;
+}
+.message {
+  max-width: 520px;
+  color: var(--text-secondary);
+}
