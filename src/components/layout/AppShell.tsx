@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+
+import { registerNavigator, setCurrentPath } from "@/app/navigation";
 
 import { SCREENS } from "@/app/screens";
 import { Toaster } from "@/components/ui/Toaster";
@@ -10,6 +12,7 @@ import styles from "./AppShell.module.css";
 
 export function AppShell({ children }: { children: ReactNode }) {
   useScreenShortcuts();
+  useNavigationBridge();
   return (
     <div className={styles.shell}>
       <Sidebar />
@@ -44,4 +47,14 @@ function useScreenShortcuts() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
+}
+
+function useNavigationBridge() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  useEffect(() => {
+    registerNavigator((p) => navigate(p));
+    return () => registerNavigator(null);
+  }, [navigate]);
+  useEffect(() => setCurrentPath(location.pathname), [location.pathname]);
 }

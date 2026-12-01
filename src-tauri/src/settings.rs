@@ -2,6 +2,8 @@
 //! 設定は `settings` テーブルの key = "app" に JSON で保存する。
 //! 将来項目が増えても `#[serde(default)]` により古いデータをそのまま読める。
 
+use std::collections::BTreeMap;
+
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -51,8 +53,16 @@ pub struct AppSettings {
     pub video_size: VideoSize,
     /// スリープタイマーの既定時間（分）。0 = オフ
     pub sleep_timer_min: u32,
-    /// AI Director に使う Claude モデル
-    pub claude_model: String,
+    /// AI ディレクターが使う接続先（crate::ai::PROVIDERS の id）
+    pub ai_provider: String,
+    /// 接続先ごとに選んだモデル名（未指定なら各接続先の既定モデル）
+    pub ai_models: BTreeMap<String, String>,
+    /// Ollama のアドレス
+    pub ollama_url: String,
+    /// LM Studio のアドレス
+    pub lmstudio_url: String,
+    /// OpenAI 互換のカスタム接続先（例: http://localhost:8080/v1）
+    pub custom_base_url: String,
 }
 
 impl Default for AppSettings {
@@ -68,7 +78,11 @@ impl Default for AppSettings {
             playback_rate: 1.0,
             video_size: VideoSize::Small,
             sleep_timer_min: 0,
-            claude_model: "claude-sonnet-5-5".into(),
+            ai_provider: "ollama".into(),
+            ai_models: BTreeMap::new(),
+            ollama_url: "http://localhost:11434".into(),
+            lmstudio_url: "http://localhost:1234".into(),
+            custom_base_url: String::new(),
         }
     }
 }
@@ -97,8 +111,20 @@ impl AppSettings {
         if self.sleep_timer_min > 600 {
             return err("スリープタイマーは 600 分以内で指定してください");
         }
-        if self.claude_model.trim().is_empty() || self.claude_model.len() > 100 {
-            return err("Claude モデル名が正しくありません");
+        if crate::ai::provider_def(&self.ai_provider).is_none() {
+            return err("AI の接続先が正しくありません");
+        }
+        for (k, v) in &self.ai_models {
+            if crate::ai::provider_def(k).is_none() || v.len() > 200 {
+                return err("AI のモデル設定が正しくありません");
+            }
+        }
+        let is_url = |u: &str| u.starts_with("http://") || u.starts_with("https://");
+        if !is_url(&self.ollama_url) || !is_url(&self.lmstudio_url) {
+            return err("ローカル AI のアドレスは http:// から始めてください");
+        }
+        if !self.custom_base_url.is_empty() && !is_url(&self.custom_base_url) {
+            return err("カスタム接続先のアドレスは http:// か https:// から始めてください");
         }
         Ok(())
     }

@@ -1,0 +1,69 @@
+/** src-tauri/src/ai/mod.rs と対応 */
+import type { AiProviderId } from "./settings";
+
+export type Role = "user" | "assistant" | "tool";
+
+export interface ToolCall {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
+export interface ChatMessage {
+  role: Role;
+  content: string;
+  toolCalls?: ToolCall[];
+  toolCallId?: string;
+  toolName?: string;
+}
+
+export interface ToolDef {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface ChatRequest {
+  system: string;
+  messages: ChatMessage[];
+  tools: ToolDef[];
+}
+
+export interface ChatResponse {
+  message: ChatMessage;
+  provider: AiProviderId;
+  model: string;
+  toolsUnsupported: boolean;
+}
+
+export interface StoredMessage extends ChatMessage {
+  id: number;
+  provider: string | null;
+  model: string | null;
+  createdAt: string;
+}
+
+export interface Conversation {
+  id: number;
+  messages: StoredMessage[];
+}
+
+export interface AiTestResult {
+  reply: string;
+  model: string;
+  elapsedMs: number;
+}
+
+export interface OllamaStatus {
+  running: boolean;
+  version: string | null;
+  models: { name: string; sizeBytes: number }[];
+}
+
+export interface PullProgress {
+  model: string;
+  status: string;
+  completed: number | null;
+  total: number | null;
+  done: boolean;
+}

@@ -183,7 +183,15 @@ queue_items (
 
 ---
 
-## 5. Claude AI 設計（Phase 6）
+## 5. AI ディレクター設計（v0.2.0 で接続層を先行実装）
+
+- 接続先は 2 形式に集約: **Anthropic Messages API**（Claude）と **OpenAI 互換 Chat Completions**（Gemini / Groq / OpenRouter / OpenAI / Ollama / LM Studio / カスタム）。`src-tauri/src/ai/`
+- フロントとは共通の `ChatMessage`（role: user / assistant / tool）でやり取りし、形式変換は Rust 側で行う。
+- ツール非対応モデル（Ollama の一部など）はエラーを検知してツールなしで再送し、画面に注意を表示する。
+- `<think>` ブロックは除去して表示する。
+- 既定の接続先は Ollama（qwen3:8b）。API キー不要・回数制限なし・会話が PC 外に出ない。
+
+### 以下は当初の Claude 前提の設計（Phase 6 で検索・再生系ツールを追加）
 
 - Rust の `ai_chat` コマンドが Messages API を呼ぶ（キーはRust内のみ）。
 - **ツール（許可リスト）**: `search_videos`, `search_channels`, `list_my_channels`, `get_queue`, `add_to_queue`, `reorder_queue`, `play_video`, `skip`, `start_radio`, `set_watch_later`, `get_watch_status`。

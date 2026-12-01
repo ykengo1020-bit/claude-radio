@@ -21,6 +21,10 @@ pub enum AppError {
     #[error("{0}")]
     Validation(String),
 
+    /// 外部 API（AI・YouTube）の失敗。メッセージは利用者向けの日本語
+    #[error("{0}")]
+    Api(String),
+
     #[allow(dead_code)] // Phase 2 以降で使用
     #[error("{0} が見つかりません")]
     NotFound(String),
@@ -37,6 +41,7 @@ impl AppError {
             AppError::Json(_) => "json",
             AppError::Secret(_) => "secret",
             AppError::Validation(_) => "validation",
+            AppError::Api(_) => "api",
             AppError::NotFound(_) => "not_found",
             AppError::Internal(_) => "internal",
         }

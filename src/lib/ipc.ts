@@ -8,8 +8,18 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import { AppError } from "./errors";
+import type {
+  AiTestResult,
+  ChatMessage,
+  ChatRequest,
+  ChatResponse,
+  Conversation,
+  OllamaStatus,
+  PullProgress,
+} from "@/types/ai";
 import {
   DEFAULT_SETTINGS,
+  type AiProviderId,
   type AppInfo,
   type AppSettings,
   type SecretKind,
@@ -42,7 +52,30 @@ export const ipc = {
   setApiKey: (kind: SecretKind, value: string) =>
     call<SecretStatus>("set_api_key", { kind, value }),
   deleteApiKey: (kind: SecretKind) => call<SecretStatus>("delete_api_key", { kind }),
+
+  // AI ディレクター
+  aiChat: (request: ChatRequest, provider?: AiProviderId) => call<ChatResponse>("ai_chat", { request, provider }),
+  aiTest: (provider?: AiProviderId) => call<AiTestResult>("ai_test", { provider }),
+  aiListModels: (provider?: AiProviderId) => call<string[]>("ai_list_models", { provider }),
+  ollamaStatus: () => call<OllamaStatus>("ollama_status"),
+  ollamaPull: (model: string) => call<void>("ollama_pull", { model }),
+  aiGetConversation: () => call<Conversation>("ai_get_conversation"),
+  aiNewConversation: () => call<Conversation>("ai_new_conversation"),
+  aiAppendMessages: (conversationId: number, messages: ChatMessage[], provider?: string, model?: string) =>
+    call<void>("ai_append_messages", { conversationId, messages, provider, model }),
 };
+
+/** Ollama のモデルダウンロード進捗を購読する。戻り値で購読解除 */
+export async function onOllamaPullProgress(cb: (p: PullProgress) => void): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  try {
+    const { listen } = await import("@tauri-apps/api/event");
+    return await listen<PullProgress>("ollama-pull-progress", (e) => cb(e.payload));
+  } catch {
+    // 進捗が見えないだけで、ダウンロード自体は続行できる
+    return () => {};
+  }
+}
 
 // ── ブラウザプレビュー用の簡易実装 ─────────────────────────
 
@@ -81,7 +114,18 @@ async function preview<T>(cmd: string, args?: Record<string, unknown>): Promise<
         }
         return DEFAULT_SETTINGS;
       case "get_api_key_status":
-        return (["claude", "youtube"] as const).map((kind) => ({ kind, configured: false, hint: null }));
+        return (["youtube", "claude", "gemini", "groq", "openrouter", "openai", "custom"] as const).map((kind) => ({
+          kind,
+          configured: false,
+          hint: null,
+        }));
+      case "ai_get_conversation":
+      case "ai_new_conversation":
+        return { id: 0, messages: [] };
+      case "ai_append_messages":
+        return undefined;
+      case "ollama_status":
+        return { running: false, version: null, models: [] };
       case "set_api_key":
       case "delete_api_key":
         throw new AppError("preview", "APIキーはデスクトップアプリでのみ保存できます");

@@ -28,7 +28,7 @@ pub fn reset_settings(state: State<'_, AppState>) -> AppResult<AppSettings> {
 
 #[tauri::command]
 pub fn get_api_key_status() -> Vec<SecretStatus> {
-    vec![secrets::status(SecretKind::Claude), secrets::status(SecretKind::Youtube)]
+    secrets::ALL_KINDS.iter().map(|k| secrets::status(*k)).collect()
 }
 
 #[tauri::command]

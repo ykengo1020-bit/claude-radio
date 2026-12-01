@@ -1,3 +1,4 @@
+mod ai;
 mod commands;
 mod db;
 mod error;
@@ -39,6 +40,14 @@ pub fn run() {
             commands::settings::get_api_key_status,
             commands::settings::set_api_key,
             commands::settings::delete_api_key,
+            commands::ai::ai_chat,
+            commands::ai::ai_test,
+            commands::ai::ai_list_models,
+            commands::ai::ollama_status,
+            commands::ai::ollama_pull,
+            commands::ai::ai_get_conversation,
+            commands::ai::ai_new_conversation,
+            commands::ai::ai_append_messages,
         ])
         .run(tauri::generate_context!())
         .expect("Claude Radio の起動に失敗しました");

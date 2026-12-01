@@ -14,6 +14,7 @@ import { ipc } from "@/lib/ipc";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { toast } from "@/stores/toastStore";
 import { PLAYBACK_RATES, type AppInfo, type ScreenKey, type Theme, type VideoSize } from "@/types/settings";
+import { AiSettings } from "./AiSettings";
 import { ApiKeyField } from "./ApiKeyField";
 import { SettingsGroup, SettingsRow } from "./SettingsRow";
 import styles from "./SettingsPage.module.css";
@@ -46,12 +47,6 @@ const SLEEP_OPTIONS: Option<number>[] = [0, 15, 30, 45, 60, 90, 120].map((m) => 
   label: m === 0 ? "オフ" : formatMinutes(m),
 }));
 
-const MODEL_OPTIONS: Option<string>[] = [
-  { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5（推奨）" },
-  { value: "claude-haiku-5-5", label: "Claude Haiku 5.5（高速・低コスト）" },
-  { value: "claude-opus-5-5", label: "Claude Opus 5.5（高性能）" },
-];
-
 export function SettingsPage() {
   const s = useSettingsStore((st) => st.settings);
   const update = useSettingsStore((st) => st.update);
@@ -62,26 +57,15 @@ export function SettingsPage() {
     ipc.getAppInfo().then(setInfo).catch((e) => toast.error(errorMessage(e)));
   }, []);
 
-  // 保存済みのモデルが一覧に無い場合も選択肢に残す
-  const modelOptions = MODEL_OPTIONS.some((o) => o.value === s.claudeModel)
-    ? MODEL_OPTIONS
-    : [...MODEL_OPTIONS, { value: s.claudeModel, label: s.claudeModel }];
 
   return (
     <>
       <PageHeader title="設定" subtitle="変更は自動で保存されます" />
 
       <SettingsGroup
-        title="API"
+        title="YouTube"
         description="キーはこのPCの資格情報マネージャーに暗号化して保存され、アプリの画面やデータベースには残りません。"
       >
-        <ApiKeyField
-          kind="claude"
-          title="Claude API キー"
-          description="AI ディレクター・自然言語検索・自動選局に使用します"
-          placeholder="sk-ant-..."
-          helpUrl="https://console.anthropic.com/settings/keys"
-        />
         <ApiKeyField
           kind="youtube"
           title="YouTube Data API キー"
@@ -89,16 +73,15 @@ export function SettingsPage() {
           placeholder="AIza..."
           helpUrl="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
         />
-        <SettingsRow label="Claude モデル" description="AI ディレクターが使うモデル">
-          <Select label="Claude モデル" value={s.claudeModel} options={modelOptions} onChange={(v) => update({ claudeModel: v })} />
-        </SettingsRow>
       </SettingsGroup>
+
+      <AiSettings />
 
       <SettingsGroup title="再生">
         <SettingsRow label="自動再生" description="キューが終わったら、ラジオの条件に合う次の動画を自動で再生します">
           <Toggle label="自動再生" checked={s.autoplay} onChange={(v) => update({ autoplay: v })} />
         </SettingsRow>
-        <SettingsRow label="AI 自動選局" description="次に流す動画を Claude があなたの好みから選びます（Claude API キーが必要）">
+        <SettingsRow label="AI 自動選局" description="次に流す動画を AI ディレクターがあなたの好みから選びます">
           <Toggle label="AI 自動選局" checked={s.autoSelect} onChange={(v) => update({ autoSelect: v })} />
         </SettingsRow>
         <SettingsRow label="音量" value={`${s.volume}`}>

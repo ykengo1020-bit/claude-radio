@@ -24,8 +24,14 @@ export interface AppSettings {
   playbackRate: number;
   videoSize: VideoSize;
   sleepTimerMin: number;
-  claudeModel: string;
+  aiProvider: AiProviderId;
+  aiModels: Partial<Record<AiProviderId, string>>;
+  ollamaUrl: string;
+  lmstudioUrl: string;
+  customBaseUrl: string;
 }
+
+export type AiProviderId = "ollama" | "lmstudio" | "claude" | "gemini" | "groq" | "openrouter" | "openai" | "custom";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "dark",
@@ -38,12 +44,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playbackRate: 1,
   videoSize: "small",
   sleepTimerMin: 0,
-  claudeModel: "claude-sonnet-5-5",
+  aiProvider: "ollama",
+  aiModels: {},
+  ollamaUrl: "http://localhost:11434",
+  lmstudioUrl: "http://localhost:1234",
+  customBaseUrl: "",
 };
 
 export const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
-export type SecretKind = "claude" | "youtube";
+export type SecretKind = "youtube" | "claude" | "gemini" | "groq" | "openrouter" | "openai" | "custom";
 
 export interface SecretStatus {
   kind: SecretKind;

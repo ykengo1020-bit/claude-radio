@@ -19,10 +19,7 @@ export function HomePage() {
   const navigate = useNavigate();
   const statuses = useApiKeyStore((s) => s.statuses);
   const loaded = useApiKeyStore((s) => s.loaded);
-  const missing = [
-    !statuses.youtube?.configured && "YouTube Data API キー",
-    !statuses.claude?.configured && "Claude API キー",
-  ].filter(Boolean) as string[];
+  const missing = [!statuses.youtube?.configured && "YouTube Data API キー"].filter(Boolean) as string[];
 
   return (
     <>

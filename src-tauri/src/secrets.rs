@@ -11,22 +11,48 @@ const SERVICE: &str = "com.clauderadio.app";
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum SecretKind {
-    Claude,
     Youtube,
+    Claude,
+    Gemini,
+    Groq,
+    Openrouter,
+    Openai,
+    /// OpenAI 互換のカスタム接続先
+    Custom,
 }
+
+pub const ALL_KINDS: &[SecretKind] = &[
+    SecretKind::Youtube,
+    SecretKind::Claude,
+    SecretKind::Gemini,
+    SecretKind::Groq,
+    SecretKind::Openrouter,
+    SecretKind::Openai,
+    SecretKind::Custom,
+];
 
 impl SecretKind {
     fn account(self) -> &'static str {
         match self {
-            SecretKind::Claude => "claude_api_key",
             SecretKind::Youtube => "youtube_api_key",
+            SecretKind::Claude => "claude_api_key",
+            SecretKind::Gemini => "gemini_api_key",
+            SecretKind::Groq => "groq_api_key",
+            SecretKind::Openrouter => "openrouter_api_key",
+            SecretKind::Openai => "openai_api_key",
+            SecretKind::Custom => "custom_api_key",
         }
     }
 
-    fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            SecretKind::Claude => "Claude API キー",
             SecretKind::Youtube => "YouTube API キー",
+            SecretKind::Claude => "Claude API キー",
+            SecretKind::Gemini => "Gemini API キー",
+            SecretKind::Groq => "Groq API キー",
+            SecretKind::Openrouter => "OpenRouter API キー",
+            SecretKind::Openai => "OpenAI API キー",
+            SecretKind::Custom => "カスタム接続先の API キー",
         }
     }
 }
@@ -54,7 +80,6 @@ pub fn get(kind: SecretKind) -> AppResult<Option<String>> {
 }
 
 /// キーを取得し、未設定なら日本語のエラーにする。
-#[allow(dead_code)] // Phase 2 以降の API クライアントで使用
 pub fn require(kind: SecretKind) -> AppResult<String> {
     get(kind)?.ok_or_else(|| {
         AppError::Validation(format!("{} が未設定です。設定画面から登録してください", kind.label()))

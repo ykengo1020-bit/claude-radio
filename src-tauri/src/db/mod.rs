@@ -8,7 +8,10 @@ use rusqlite::Connection;
 use crate::error::AppResult;
 
 /// (適用後の user_version, SQL)
-const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("migrations/0001_init.sql"))];
+const MIGRATIONS: &[(i64, &str)] = &[
+    (1, include_str!("migrations/0001_init.sql")),
+    (2, include_str!("migrations/0002_ai_tool_messages.sql")),
+];
 
 pub fn open(path: &Path) -> AppResult<Connection> {
     let mut conn = Connection::open(path)?;
