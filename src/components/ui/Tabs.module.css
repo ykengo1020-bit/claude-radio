@@ -1,6 +1,8 @@
 .tabs {
   display: flex;
   gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: none;
   border-bottom: 1px solid var(--border);
 }
 .tab {
@@ -14,6 +16,8 @@
   background: transparent;
   color: var(--text-secondary);
   font-weight: 550;
+  white-space: nowrap;
+  flex: none;
   cursor: pointer;
 }
 .tab:hover {

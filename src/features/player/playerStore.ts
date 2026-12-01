@@ -509,7 +509,7 @@ function updateMediaSession(v: Video) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: v.title,
       artist: v.channelTitle,
-      album: "Claude Radio",
+      album: "Stream Player",
       artwork: v.thumbnailUrl ? [{ src: v.thumbnailUrl, sizes: "320x180", type: "image/jpeg" }] : [],
     });
   } catch {

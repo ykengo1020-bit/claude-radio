@@ -35,10 +35,16 @@ export function PlayerHost() {
     );
     const timer = window.setInterval(() => usePlayerStore.getState().tick(), 1000);
     const onUnload = () => void usePlayerStore.getState().saveProgress();
+    // iPhone・iPad では beforeunload が来ないことが多いので、画面を離れたときにも保存する
+    const onHide = () => document.visibilityState === "hidden" && onUnload();
     window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("pagehide", onUnload);
+    document.addEventListener("visibilitychange", onHide);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("pagehide", onUnload);
+      document.removeEventListener("visibilitychange", onHide);
     };
   }, []);
 

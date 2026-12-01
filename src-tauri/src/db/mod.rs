@@ -13,6 +13,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (2, include_str!("migrations/0002_ai_tool_messages.sql")),
     (3, include_str!("migrations/0003_library.sql")),
     (4, include_str!("migrations/0004_ai_memory.sql")),
+    (5, include_str!("migrations/0005_sync.sql")),
 ];
 
 pub fn open(path: &Path) -> AppResult<Connection> {

@@ -171,3 +171,25 @@
 .quotaBar span[data-high] {
   background: var(--warning);
 }
+
+@media (max-width: 760px) {
+  .row {
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+  .rowText {
+    flex: 1 1 200px;
+  }
+  .rowControl {
+    max-width: 100%;
+  }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

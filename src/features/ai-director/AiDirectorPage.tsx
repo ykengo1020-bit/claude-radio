@@ -6,6 +6,7 @@ import {
   CircleAlert,
   Copy,
   Cpu,
+  History,
   MessageSquare,
   Pencil,
   Plus,
@@ -43,13 +44,27 @@ const SUGGESTIONS = [
 ];
 
 export function AiDirectorPage() {
-  const { messages, sending, streamingText, error, notice, loading, init, send, stop, newConversation, dismissError, regenerate, editLast } =
-    useAiStore();
+  const {
+    messages,
+    sending,
+    streamingText,
+    error,
+    notice,
+    loading,
+    init,
+    send,
+    stop,
+    newConversation,
+    dismissError,
+    regenerate,
+    editLast,
+  } = useAiStore();
   const [text, setText] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
+  const [listOpen, setListOpen] = useState(false);
 
   useEffect(() => {
     void init();
@@ -76,23 +91,33 @@ export function AiDirectorPage() {
     }
   };
 
-  const visible = messages.filter((m) => m.role !== "assistant" || m.content.trim() !== "");
-  const lastUserKey = [...messages].reverse().find((m) => m.role === "user")?.key;
-  const lastAssistantKey = [...messages].reverse().find((m) => m.role === "assistant" && m.content.trim())?.key;
+  const visible = messages.filter(
+    (m) => m.role !== "assistant" || m.content.trim() !== "",
+  );
+  const lastUserKey = [...messages]
+    .reverse()
+    .find((m) => m.role === "user")?.key;
+  const lastAssistantKey = [...messages]
+    .reverse()
+    .find((m) => m.role === "assistant" && m.content.trim())?.key;
 
   return (
-    <div className={styles.page}>
-      <ConversationList />
+    <div className={styles.page} data-list={listOpen || undefined}>
+      <ConversationList onPicked={() => setListOpen(false)} />
 
       <div className={styles.chat}>
-        <ChatHeader onNew={() => void newConversation()} />
+        <ChatHeader
+          onNew={() => void newConversation()}
+          onList={() => setListOpen(true)}
+        />
 
         <div
           className={styles.messages}
           ref={listRef}
           onScroll={(e) => {
             const el = e.currentTarget;
-            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            stick.current =
+              el.scrollHeight - el.scrollTop - el.clientHeight < 80;
           }}
         >
           <div className={styles.column}>
@@ -162,7 +187,7 @@ export function AiDirectorPage() {
               className={styles.input}
               rows={1}
               value={text}
-              placeholder="何でも話しかけてください（Enter で送信・Shift+Enter で改行）"
+              placeholder={matchMedia("(hover: none)").matches ? "何でも話しかけてください" : "何でも話しかけてください（Enter で送信・Shift+Enter で改行）"}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
               maxLength={4000}
@@ -172,7 +197,12 @@ export function AiDirectorPage() {
                 <Square size={14} fill="currentColor" />
               </IconButton>
             ) : (
-              <IconButton label="送信" className={styles.send} onClick={() => submit()} disabled={!text.trim()}>
+              <IconButton
+                label="送信"
+                className={styles.send}
+                onClick={() => submit()}
+                disabled={!text.trim()}
+              >
                 <ArrowUp size={18} />
               </IconButton>
             )}
@@ -184,7 +214,13 @@ export function AiDirectorPage() {
   );
 }
 
-function ChatHeader({ onNew }: { onNew: () => void }) {
+function ChatHeader({
+  onNew,
+  onList,
+}: {
+  onNew: () => void;
+  onList: () => void;
+}) {
   const navigate = useNavigate();
   const provider = useSettingsStore((s) => s.settings.aiProvider);
   const aiModels = useSettingsStore((s) => s.settings.aiModels);
@@ -203,9 +239,19 @@ function ChatHeader({ onNew }: { onNew: () => void }) {
       <Select<AiProviderId>
         label="AI の接続先"
         value={provider}
-        options={PROVIDERS.map((p) => ({ value: p.id, label: `${p.label}${p.local ? "（PC内）" : ""}` }))}
+        options={PROVIDERS.map((p) => ({
+          value: p.id,
+          label: `${p.label}${p.local ? "（PC内）" : ""}`,
+        }))}
         onChange={(v) => update({ aiProvider: v })}
       />
+      <IconButton
+        label="会話の履歴"
+        className={styles.listToggle}
+        onClick={onList}
+      >
+        <History size={17} />
+      </IconButton>
       <IconButton label="AI の設定" onClick={() => navigate("/settings")}>
         <Settings2 size={17} />
       </IconButton>
@@ -219,7 +265,12 @@ function ChatHeader({ onNew }: { onNew: () => void }) {
 function DataNotice() {
   const s = useSettingsStore((st) => st.settings);
   const info = providerInfo(s.aiProvider);
-  if (!s.aiUseProfile && !s.aiMemory) return <p className={styles.dataNotice}>視聴データは AI に渡していません（設定で変更できます）</p>;
+  if (!s.aiUseProfile && !s.aiMemory)
+    return (
+      <p className={styles.dataNotice}>
+        視聴データは AI に渡していません（設定で変更できます）
+      </p>
+    );
   return (
     <p className={styles.dataNotice}>
       <Sparkles size={11} />
@@ -227,31 +278,65 @@ function DataNotice() {
       {s.aiUseProfile && s.aiMemory ? "と" : ""}
       {s.aiMemory ? "覚えた好み" : ""}
       を踏まえて答えます
-      {info.local ? "（PC の中だけで処理）" : `（${info.label} に送信されます）`}
+      {info.local
+        ? "（PC の中だけで処理）"
+        : `（${info.label} に送信されます）`}
     </p>
   );
 }
 
-function ConversationList() {
-  const { conversations, activeId, open, remove, rename, newConversation, sending } = useAiStore();
-  const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
+function ConversationList({ onPicked }: { onPicked: () => void }) {
+  const {
+    conversations,
+    activeId,
+    open,
+    remove,
+    rename,
+    newConversation,
+    sending,
+  } = useAiStore();
+  const [renaming, setRenaming] = useState<{
+    id: number;
+    title: string;
+  } | null>(null);
 
   return (
     <aside className={styles.sidebar}>
-      <button type="button" className={styles.newButton} onClick={() => void newConversation()} disabled={sending}>
+      <button
+        type="button"
+        className={`${styles.textButton} ${styles.listClose}`}
+        onClick={onPicked}
+      >
+        ← 会話に戻る
+      </button>
+      <button
+        type="button"
+        className={styles.newButton}
+        onClick={() => {
+          void newConversation();
+          onPicked();
+        }}
+        disabled={sending}
+      >
         <Plus size={15} /> 新しい会話
       </button>
       <div className={styles.convList}>
         {conversations
           .filter((c) => c.messageCount > 0 || c.id === activeId)
           .map((c) => (
-            <div key={c.id} className={styles.conv} data-active={c.id === activeId || undefined}>
+            <div
+              key={c.id}
+              className={styles.conv}
+              data-active={c.id === activeId || undefined}
+            >
               {renaming?.id === c.id ? (
                 <form
                   className={styles.renameForm}
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void rename(c.id, renaming.title).then(() => setRenaming(null));
+                    void rename(c.id, renaming.title).then(() =>
+                      setRenaming(null),
+                    );
                   }}
                 >
                   <input
@@ -259,29 +344,51 @@ function ConversationList() {
                     value={renaming.title}
                     autoFocus
                     maxLength={60}
-                    onChange={(e) => setRenaming({ id: c.id, title: e.target.value })}
+                    onChange={(e) =>
+                      setRenaming({ id: c.id, title: e.target.value })
+                    }
                     onBlur={() => setRenaming(null)}
                     onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
                   />
                 </form>
               ) : (
-                <button type="button" className={styles.convButton} onClick={() => void open(c.id)} disabled={sending}>
+                <button
+                  type="button"
+                  className={styles.convButton}
+                  onClick={() => {
+                    void open(c.id);
+                    onPicked();
+                  }}
+                  disabled={sending}
+                >
                   <MessageSquare size={14} className={styles.convIcon} />
                   <span className={styles.convText}>
-                    <span className={styles.convTitle}>{c.title || "新しい会話"}</span>
-                    <span className={styles.convTime}>{formatRelative(c.updatedAt)}</span>
+                    <span className={styles.convTitle}>
+                      {c.title || "新しい会話"}
+                    </span>
+                    <span className={styles.convTime}>
+                      {formatRelative(c.updatedAt)}
+                    </span>
                   </span>
                 </button>
               )}
               {renaming?.id !== c.id && (
                 <div className={styles.convActions}>
-                  <IconButton label="名前を変更" size="sm" onClick={() => setRenaming({ id: c.id, title: c.title })}>
+                  <IconButton
+                    label="名前を変更"
+                    size="sm"
+                    onClick={() => setRenaming({ id: c.id, title: c.title })}
+                  >
                     <Pencil size={12} />
                   </IconButton>
                   <IconButton
                     label="削除"
                     size="sm"
-                    onClick={() => window.confirm(`会話「${c.title || "新しい会話"}」を削除しますか？`) && void remove(c.id)}
+                    onClick={() =>
+                      window.confirm(
+                        `会話「${c.title || "新しい会話"}」を削除しますか？`,
+                      ) && void remove(c.id)
+                    }
                   >
                     <Trash2 size={12} />
                   </IconButton>
@@ -301,10 +408,17 @@ function Welcome({ onPick }: { onPick: (t: string) => void }) {
         <Bot size={28} strokeWidth={1.6} />
       </div>
       <p className={styles.welcomeTitle}>何を流しましょうか？</p>
-      <p className={styles.welcomeText}>あなたの視聴傾向を踏まえて、番組探し・おすすめ・再生の操作から雑談まで何でも話せます。</p>
+      <p className={styles.welcomeText}>
+        あなたの視聴傾向を踏まえて、番組探し・おすすめ・再生の操作から雑談まで何でも話せます。
+      </p>
       <div className={styles.suggestions}>
         {SUGGESTIONS.map((s) => (
-          <button key={s.text} type="button" className={styles.suggestion} onClick={() => onPick(s.text)}>
+          <button
+            key={s.text}
+            type="button"
+            className={styles.suggestion}
+            onClick={() => onPick(s.text)}
+          >
             <span className={styles.suggestionIcon}>{s.icon}</span>
             {s.text}
           </button>
@@ -314,16 +428,35 @@ function Welcome({ onPick }: { onPick: (t: string) => void }) {
   );
 }
 
-function EditBox({ initial, onSave, onCancel }: { initial: string; onSave: (v: string) => void; onCancel: () => void }) {
+function EditBox({
+  initial,
+  onSave,
+  onCancel,
+}: {
+  initial: string;
+  onSave: (v: string) => void;
+  onCancel: () => void;
+}) {
   const [v, setV] = useState(initial);
   return (
     <div className={styles.editBox}>
-      <textarea className={styles.editInput} value={v} autoFocus onChange={(e) => setV(e.target.value)} maxLength={4000} />
+      <textarea
+        className={styles.editInput}
+        value={v}
+        autoFocus
+        onChange={(e) => setV(e.target.value)}
+        maxLength={4000}
+      />
       <div className={styles.editActions}>
         <button type="button" className={styles.textButton} onClick={onCancel}>
           キャンセル
         </button>
-        <button type="button" className={styles.primaryButton} disabled={!v.trim()} onClick={() => onSave(v)}>
+        <button
+          type="button"
+          className={styles.primaryButton}
+          disabled={!v.trim()}
+          onClick={() => onSave(v)}
+        >
           送信
         </button>
       </div>
@@ -339,14 +472,25 @@ interface MessageProps {
   onRegenerate: () => void;
 }
 
-const MessageView = memo(function MessageView({ message: m, canEdit, canRegenerate, onEdit, onRegenerate }: MessageProps) {
+const MessageView = memo(function MessageView({
+  message: m,
+  canEdit,
+  canRegenerate,
+  onEdit,
+  onRegenerate,
+}: MessageProps) {
   const [copied, setCopied] = useState(false);
   if (m.role === "tool") return <ToolResult message={m} />;
   if (m.role === "user") {
     return (
       <div className={styles.userRow}>
         {canEdit && (
-          <IconButton label="書き直す" size="sm" className={styles.hoverAction} onClick={onEdit}>
+          <IconButton
+            label="書き直す"
+            size="sm"
+            className={styles.hoverAction}
+            onClick={onEdit}
+          >
             <Pencil size={13} />
           </IconButton>
         )}
@@ -371,9 +515,15 @@ const MessageView = memo(function MessageView({ message: m, canEdit, canRegenera
       </div>
       <div className={styles.assistantBody}>
         <Markdown text={m.content} />
-        {m.cancelled && <p className={styles.cancelled}>（途中で止めました）</p>}
+        {m.cancelled && (
+          <p className={styles.cancelled}>（途中で止めました）</p>
+        )}
         <div className={styles.msgActions}>
-          <IconButton label={copied ? "コピーしました" : "コピー"} size="sm" onClick={copy}>
+          <IconButton
+            label={copied ? "コピーしました" : "コピー"}
+            size="sm"
+            onClick={copy}
+          >
             {copied ? <Check size={13} /> : <Copy size={13} />}
           </IconButton>
           {canRegenerate && (
@@ -396,7 +546,10 @@ function ToolResult({ message: m }: { message: UiMessage }) {
   useEffect(() => {
     let ids: string[] = [];
     try {
-      const data = JSON.parse(m.content) as { videos?: { id: string }[]; history?: { id: string }[] };
+      const data = JSON.parse(m.content) as {
+        videos?: { id: string }[];
+        history?: { id: string }[];
+      };
       const list = data.videos ?? data.history ?? [];
       ids = list.map((v) => v.id).filter(Boolean);
     } catch {
@@ -426,7 +579,11 @@ function ToolResult({ message: m }: { message: UiMessage }) {
             <VideoRow key={v.id} video={v} compact />
           ))}
           {videos && videos.length > 4 && (
-            <button type="button" className={styles.textButton} onClick={() => setExpanded((x) => !x)}>
+            <button
+              type="button"
+              className={styles.textButton}
+              onClick={() => setExpanded((x) => !x)}
+            >
               {expanded ? "閉じる" : `ほか ${videos.length - 4} 件を表示`}
             </button>
           )}

@@ -5,14 +5,16 @@ import { registerNavigator, setCurrentPath } from "@/app/navigation";
 
 import { SCREENS } from "@/app/screens";
 import { Toaster } from "@/components/ui/Toaster";
-import { isTauri } from "@/lib/ipc";
 import { PlayerHost } from "@/features/player/PlayerHost";
 import { usePlayerStore } from "@/features/player/playerStore";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { toggleMute } from "@/features/player/volume";
+import { SyncChip } from "@/features/sync/SyncChip";
+import { useSyncStore } from "@/features/sync/syncStore";
 import { useChannelRefresh } from "./useChannelRefresh";
 import { MiniPlayer } from "./MiniPlayer";
 import { Sidebar } from "./Sidebar";
+import { TabBar } from "./TabBar";
 import styles from "./AppShell.module.css";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -22,20 +24,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     void usePlayerStore.getState().init();
     void useLibraryStore.getState().load();
+    return useSyncStore.getState().startAuto();
   }, []);
   return (
     <div className={styles.shell}>
       <Sidebar />
       <main className={styles.main}>
-        {!isTauri() && (
-          <div className={styles.previewBanner}>
-            ブラウザプレビューで表示中です。データの保存やAPIキーの登録はデスクトップアプリで行ってください。
-          </div>
-        )}
         <div className={styles.content}>{children}</div>
       </main>
       <PlayerHost />
       <MiniPlayer />
+      <TabBar />
+      <SyncChip />
       <Toaster />
     </div>
   );
@@ -48,7 +48,10 @@ function useScreenShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       // スペースキーで再生・一時停止（入力欄では無効）
       const t = e.target as HTMLElement;
-      const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable;
+      const typing =
+        t.tagName === "INPUT" ||
+        t.tagName === "TEXTAREA" ||
+        t.isContentEditable;
       if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey) {
         const p = usePlayerStore.getState();
         if (e.code === "Space") {
@@ -56,9 +59,15 @@ function useScreenShortcuts() {
           p.togglePlay();
           return;
         }
-        if (p.current && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !document.querySelector("[role=dialog]")) {
+        if (
+          p.current &&
+          (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
+          !document.querySelector("[role=dialog]")
+        ) {
           e.preventDefault();
-          p.seek(Math.max(0, p.positionSec + (e.key === "ArrowLeft" ? -10 : 10)));
+          p.seek(
+            Math.max(0, p.positionSec + (e.key === "ArrowLeft" ? -10 : 10)),
+          );
           return;
         }
         if (e.key === "m" || e.key === "M") {
@@ -79,7 +88,6 @@ function useScreenShortcuts() {
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
 }
-
 
 function useNavigationBridge() {
   const navigate = useNavigate();
@@ -115,6 +123,7 @@ function useNavigationBridge() {
     setCurrentPath(location.pathname);
     // 画面を移ったら先頭から表示し、大きな動画表示は小さく戻す
     document.querySelector("main")?.scrollTo({ top: 0 });
-    if (usePlayerStore.getState().expanded) usePlayerStore.getState().setExpanded(false);
+    if (usePlayerStore.getState().expanded)
+      usePlayerStore.getState().setExpanded(false);
   }, [location.pathname]);
 }

@@ -6,3 +6,5 @@ pub mod settings;
 pub mod ai;
 pub mod library;
 pub mod youtube;
+pub mod google;
+pub mod sync;

@@ -42,7 +42,7 @@ async fn send(r: &Resolved, req: &ChatRequest, with_tools: bool) -> AppResult<Ch
         rb = rb.bearer_auth(k);
     }
     if r.def.id == "openrouter" {
-        rb = rb.header("X-Title", "Claude Radio");
+        rb = rb.header("X-Title", "Stream Player");
     }
     let res = rb.send().await.map_err(|e| network_error(e, r))?;
     let status = res.status();

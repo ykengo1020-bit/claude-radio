@@ -49,7 +49,9 @@ export function MiniPlayer() {
   const volume = useSettingsStore((s) => s.settings.volume);
   const playbackRate = useSettingsStore((s) => s.settings.playbackRate);
   const sleepDefault = useSettingsStore((s) => s.settings.sleepTimerMin);
-  const showWatchedButton = useSettingsStore((s) => s.settings.showMarkWatchedButton);
+  const showWatchedButton = useSettingsStore(
+    (s) => s.settings.showMarkWatchedButton,
+  );
   const update = useSettingsStore((s) => s.update);
 
   const [scrub, setScrub] = useState<number | null>(null);
@@ -59,7 +61,9 @@ export function MiniPlayer() {
   const hasMedia = current != null;
   const isLive = current?.liveStatus === "live";
   const VolumeIcon = volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
-  const sleepLeft = sleepAt ? Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000)) : null;
+  const sleepLeft = sleepAt
+    ? Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000))
+    : null;
 
   const toggleSize = () => {
     p.setExpanded(!expanded);
@@ -67,7 +71,9 @@ export function MiniPlayer() {
   };
 
   const sleepItems = [
-    ...(sleepAt ? [{ label: "タイマーを解除", onSelect: () => p.setSleep(null) }] : []),
+    ...(sleepAt
+      ? [{ label: "タイマーを解除", onSelect: () => p.setSleep(null) }]
+      : []),
     ...[15, 30, 45, 60, 90, 120].map((m) => ({
       label: `${m} 分後に停止${m === sleepDefault ? "（既定）" : ""}`,
       onSelect: () => p.setSleep(m),
@@ -78,13 +84,26 @@ export function MiniPlayer() {
     <footer className={styles.player} aria-label="プレイヤー">
       {/* 左: 再生中の動画 */}
       <div className={styles.nowPlaying}>
-        <button type="button" className={styles.artwork} onClick={() => hasMedia && toggleSize()} title={hasMedia ? "大きく表示" : undefined}>
-          {current?.thumbnailUrl ? <img src={current.thumbnailUrl} alt="" /> : <Music2 size={20} strokeWidth={1.6} />}
+        <button
+          type="button"
+          className={styles.artwork}
+          onClick={() => hasMedia && toggleSize()}
+          title={hasMedia ? "大きく表示" : undefined}
+        >
+          {current?.thumbnailUrl ? (
+            <img src={current.thumbnailUrl} alt="" />
+          ) : (
+            <Music2 size={20} strokeWidth={1.6} />
+          )}
         </button>
         <div className={styles.meta}>
           <p className={styles.title} title={current?.title}>
             {current ? (
-              <button type="button" className={styles.titleButton} onClick={toggleSize}>
+              <button
+                type="button"
+                className={styles.titleButton}
+                onClick={toggleSize}
+              >
                 {current.title}
               </button>
             ) : (
@@ -97,11 +116,23 @@ export function MiniPlayer() {
                 <Radio size={11} /> {station.name}・
               </span>
             )}
-            {current ? <ChannelLink id={current.channelId} title={current.channelTitle} /> : "「見つける」や「ラジオ」から番組を選んでください"}
+            {current ? (
+              <ChannelLink
+                id={current.channelId}
+                title={current.channelTitle}
+              />
+            ) : (
+              "「見つける」や「ラジオ」から番組を選んでください"
+            )}
           </p>
         </div>
         {hasMedia && (
-          <IconButton label="再生をやめて閉じる" size="sm" className={styles.close} onClick={() => void p.closePlayer()}>
+          <IconButton
+            label="再生をやめて閉じる"
+            size="sm"
+            className={`${styles.close} ${styles.optional}`}
+            onClick={() => void p.closePlayer()}
+          >
             <X size={15} />
           </IconButton>
         )}
@@ -110,13 +141,31 @@ export function MiniPlayer() {
       {/* 中央: 操作とシークバー */}
       <div className={styles.center}>
         <div className={styles.controls}>
-          <IconButton label="シャッフル" size="sm" active={queue.shuffle} disabled={!hasMedia} onClick={() => void p.setShuffle(!queue.shuffle)}>
+          <IconButton
+            label="シャッフル"
+            size="sm"
+            className={styles.optional}
+            active={queue.shuffle}
+            disabled={!hasMedia}
+            onClick={() => void p.setShuffle(!queue.shuffle)}
+          >
             <Shuffle size={16} />
           </IconButton>
-          <IconButton label="前の動画" disabled={!hasMedia} onClick={() => void p.prev()}>
+          <IconButton
+            label="前の動画"
+            className={styles.optional}
+            disabled={!hasMedia}
+            onClick={() => void p.prev()}
+          >
             <SkipBack size={18} fill="currentColor" />
           </IconButton>
-          <IconButton label={isPlaying ? "一時停止" : "再生"} size="lg" className={styles.play} disabled={!hasMedia} onClick={p.togglePlay}>
+          <IconButton
+            label={isPlaying ? "一時停止" : "再生"}
+            size="lg"
+            className={styles.play}
+            disabled={!hasMedia}
+            onClick={p.togglePlay}
+          >
             {buffering ? (
               <Loader2 size={20} className={styles.spin} />
             ) : isPlaying ? (
@@ -125,13 +174,22 @@ export function MiniPlayer() {
               <Play size={20} fill="currentColor" />
             )}
           </IconButton>
-          <IconButton label="次の動画" disabled={!hasMedia} onClick={() => void p.next()}>
+          <IconButton
+            label="次の動画"
+            disabled={!hasMedia}
+            onClick={() => void p.next()}
+          >
             <SkipForward size={18} fill="currentColor" />
           </IconButton>
           {showWatchedButton && (
             <IconButton
-              label={current?.watchStatus === "watched" ? "視聴済み（押すと未視聴に戻す）" : "もう見たことにする（視聴済みにする）"}
+              label={
+                current?.watchStatus === "watched"
+                  ? "視聴済み（押すと未視聴に戻す）"
+                  : "もう見たことにする（視聴済みにする）"
+              }
               size="sm"
+              className={styles.optional}
               active={current?.watchStatus === "watched"}
               disabled={!hasMedia || isLive}
               onClick={() => void p.toggleCurrentWatched()}
@@ -140,17 +198,30 @@ export function MiniPlayer() {
             </IconButton>
           )}
           <IconButton
-            label={queue.repeat === "one" ? "1 本リピート" : queue.repeat === "all" ? "キューをリピート" : "リピート"}
+            label={
+              queue.repeat === "one"
+                ? "1 本リピート"
+                : queue.repeat === "all"
+                  ? "キューをリピート"
+                  : "リピート"
+            }
             size="sm"
+            className={styles.optional}
             active={queue.repeat !== "off"}
             disabled={!hasMedia}
             onClick={() => void p.cycleRepeat()}
           >
-            {queue.repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}
+            {queue.repeat === "one" ? (
+              <Repeat1 size={16} />
+            ) : (
+              <Repeat size={16} />
+            )}
           </IconButton>
         </div>
         <div className={styles.seek}>
-          <span className={styles.time}>{formatDuration(hasMedia ? (scrub ?? positionSec) : null)}</span>
+          <span className={styles.time}>
+            {formatDuration(hasMedia ? (scrub ?? positionSec) : null)}
+          </span>
           <Slider
             label="再生位置"
             value={scrub ?? positionSec}
@@ -163,36 +234,79 @@ export function MiniPlayer() {
             }}
             disabled={!hasMedia || isLive}
           />
-          <span className={styles.time}>{isLive ? "LIVE" : formatDuration(hasMedia ? durationSec : null)}</span>
+          <span className={styles.time}>
+            {isLive ? "LIVE" : formatDuration(hasMedia ? durationSec : null)}
+          </span>
         </div>
       </div>
 
       {/* 右: 速度・タイマー・表示・キュー・音量 */}
       <div className={styles.right}>
-        <button type="button" className={styles.rate} onClick={rateMenu.open} title="再生速度">
+        <button
+          type="button"
+          className={`${styles.rate} ${styles.optional}`}
+          onClick={rateMenu.open}
+          title="再生速度"
+        >
           {playbackRate}x
         </button>
-        <IconButton label={sleepLeft != null ? `スリープタイマー（残り ${sleepLeft} 分）` : "スリープタイマー"} size="sm" active={sleepAt != null} onClick={sleepMenu.open}>
+        <IconButton
+          label={
+            sleepLeft != null
+              ? `スリープタイマー（残り ${sleepLeft} 分）`
+              : "スリープタイマー"
+          }
+          size="sm"
+          className={styles.optional}
+          active={sleepAt != null}
+          onClick={sleepMenu.open}
+        >
           <Moon size={16} />
         </IconButton>
-        <IconButton label={expanded ? "動画を小さく表示" : "動画を大きく表示"} size="sm" disabled={!hasMedia} onClick={toggleSize}>
+        <IconButton
+          label={expanded ? "動画を小さく表示" : "動画を大きく表示"}
+          size="sm"
+          className={styles.optional}
+          disabled={!hasMedia}
+          onClick={toggleSize}
+        >
           {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </IconButton>
-        <IconButton label="再生キュー" size="sm" active={queueOpen} onClick={() => p.setQueueOpen(!queueOpen)}>
+        <IconButton
+          label="再生キュー"
+          size="sm"
+          active={queueOpen}
+          onClick={() => p.setQueueOpen(!queueOpen)}
+        >
           <ListMusic size={17} />
         </IconButton>
-        <div className={styles.volume}>
-          <IconButton label={volume === 0 ? "ミュート解除" : "ミュート"} size="sm" onClick={toggleMute}>
+        <div className={`${styles.volume} ${styles.optional}`}>
+          <IconButton
+            label={volume === 0 ? "ミュート解除" : "ミュート"}
+            size="sm"
+            onClick={toggleMute}
+          >
             <VolumeIcon size={17} />
           </IconButton>
-          <Slider label="音量" value={volume} onChange={(v) => update({ volume: v })} />
+          <Slider
+            label="音量"
+            value={volume}
+            onChange={(v) => update({ volume: v })}
+          />
         </div>
       </div>
 
-      <Menu anchor={sleepMenu.anchor} items={sleepItems} onClose={sleepMenu.close} />
+      <Menu
+        anchor={sleepMenu.anchor}
+        items={sleepItems}
+        onClose={sleepMenu.close}
+      />
       <Menu
         anchor={rateMenu.anchor}
-        items={PLAYBACK_RATES.map((r) => ({ label: `${r === playbackRate ? "✓ " : ""}${r}x${r === 1 ? "（標準）" : ""}`, onSelect: () => update({ playbackRate: r }) }))}
+        items={PLAYBACK_RATES.map((r) => ({
+          label: `${r === playbackRate ? "✓ " : ""}${r}x${r === 1 ? "（標準）" : ""}`,
+          onSelect: () => update({ playbackRate: r }),
+        }))}
         onClose={rateMenu.close}
       />
     </footer>

@@ -536,7 +536,7 @@ export async function systemPrompt(): Promise<string> {
   const s = useSettingsStore.getState().settings;
   const profile = await profileForAi();
   return [
-    "あなたは YouTube ラジオアプリ「Claude Radio」の AI ディレクターです。利用者の好みをよく知る、気さくな相棒として話します。",
+    "あなたは YouTube ラジオアプリ「Stream Player」の AI ディレクターです。利用者の好みをよく知る、気さくな相棒として話します。",
     "番組選び・おすすめ・再生の操作はもちろん、雑談や質問（音楽・ゲーム・配信者の話、ちょっとした相談など）にも普通に答えます。",
     `現在日時: ${nowContext()}`,
     `マイチャンネル: ${lib.channels.length} 件${lib.categories.length ? `（カテゴリー: ${lib.categories.map((c) => c.name).join("、")}）` : ""}`,

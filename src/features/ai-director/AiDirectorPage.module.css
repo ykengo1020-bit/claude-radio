@@ -1,8 +1,8 @@
 /* AppShell の余白を打ち消して、チャット画面を全面に広げる */
 .page {
   display: flex;
-  margin: calc(var(--space-8) * -1) calc(var(--space-10) * -1) calc((var(--space-12) + var(--pip-space)) * -1);
-  height: calc(100vh - var(--player-height));
+  margin: calc(var(--content-pad-top) * -1) calc(var(--content-pad-x) * -1) calc((var(--content-pad-bottom) + var(--pip-space)) * -1);
+  height: calc(100dvh - var(--chrome-bottom));
   min-height: 460px;
 }
 
@@ -474,4 +474,66 @@
   color: var(--text-tertiary);
   font-size: var(--text-xs);
   text-align: center;
+}
+
+.listToggle,
+.listClose {
+  display: none;
+}
+@media (hover: none) {
+  .convActions,
+  .msgActions,
+  .hoverAction {
+    opacity: 1;
+  }
+}
+/* スマホ: 会話一覧は「履歴」ボタンで重ねて出す */
+@media (max-width: 760px) {
+  .page {
+    min-height: 0;
+  }
+  .sidebar {
+    position: fixed;
+    inset: 0 0 var(--chrome-bottom) 0;
+    z-index: 60;
+    display: none;
+    width: auto;
+    padding-top: calc(var(--space-4) + var(--safe-top));
+  }
+  .page[data-list] .sidebar {
+    display: flex;
+  }
+  .listToggle {
+    display: inline-flex;
+  }
+  .listClose {
+    display: block;
+    align-self: flex-start;
+    margin-bottom: var(--space-2);
+  }
+  .header {
+    padding: calc(var(--space-3) + var(--safe-top)) var(--space-3) var(--space-3);
+    flex-wrap: wrap;
+  }
+  .header > :nth-child(2) {
+    order: 5;
+    width: 100%;
+  }
+  .column {
+    padding: var(--space-5) var(--space-3) var(--space-4);
+  }
+  .suggestions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .composerWrap {
+    padding: 0 var(--space-3) calc(var(--space-3) + var(--pip-space));
+  }
+  .userBubble {
+    max-width: 88%;
+  }
+  .toolBlock,
+  .thinking,
+  .notice {
+    margin-left: 0;
+  }
 }

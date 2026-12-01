@@ -1,0 +1,78 @@
+.tabbar {
+  grid-area: tabbar;
+  display: none;
+}
+@media (max-width: 760px) {
+  .tabbar {
+    display: flex;
+    align-items: stretch;
+    height: var(--tabbar-height);
+    padding-bottom: var(--safe-bottom);
+    background: var(--bg-player);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(24px);
+  }
+}
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: none;
+  background: none;
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.active {
+  color: var(--accent);
+}
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.45);
+  animation: fade var(--dur) var(--ease);
+}
+.sheet {
+  position: absolute;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: calc(var(--chrome-bottom) + var(--space-2));
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-pop);
+  animation: up var(--dur) var(--ease);
+}
+.sheetItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 48px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 15px;
+}
+.sheetItem.active {
+  background: var(--fill-active);
+  color: var(--accent);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes up {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}

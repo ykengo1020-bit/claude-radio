@@ -28,13 +28,20 @@ interface SectionProps {
 }
 
 /** 画面内のひとまとまり（「最近再生した動画」など） */
-export function Section({ title, description, actions, children }: SectionProps) {
+export function Section({
+  title,
+  description,
+  actions,
+  children,
+}: SectionProps) {
   return (
     <section className={styles.section}>
       <div className={styles.sectionHead}>
         <div>
           <h2 className={styles.sectionTitle}>{title}</h2>
-          {description && <p className={styles.sectionDescription}>{description}</p>}
+          {description && (
+            <p className={styles.sectionDescription}>{description}</p>
+          )}
         </div>
         {actions}
       </div>

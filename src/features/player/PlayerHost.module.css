@@ -5,7 +5,7 @@
   --np-right: var(--space-10);
   --np-top: var(--space-8);
   --np-width: calc(100vw - var(--np-left) - var(--np-right));
-  --np-height: min(calc(var(--np-width) * 9 / 16), calc(100vh - var(--player-height) - var(--np-top) - 150px));
+  --np-height: min(calc(var(--np-width) * 9 / 16), calc(100dvh - var(--chrome-bottom) - var(--np-top) - 150px));
 }
 .stage[data-queue],
 .video[data-mode="large"][data-queue] {
@@ -17,7 +17,7 @@
   top: 0;
   left: var(--sidebar-width);
   right: 0;
-  bottom: var(--player-height);
+  bottom: var(--chrome-bottom);
   z-index: 30;
   display: flex;
   flex-direction: column;
@@ -102,7 +102,7 @@
 /* 小さな表示（YouTube の規約に合わせて 200px 以上を保つ） */
 .video[data-mode="small"] {
   right: var(--space-5);
-  bottom: calc(var(--player-height) + var(--space-4));
+  bottom: calc(var(--chrome-bottom) + var(--space-4));
   width: 356px;
   height: 200px;
   border-radius: var(--radius-md);
@@ -159,7 +159,7 @@
   position: fixed;
   top: 0;
   right: 0;
-  bottom: var(--player-height);
+  bottom: var(--chrome-bottom);
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -199,4 +199,54 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-3);
+}
+
+/* タッチ端末: 小さな動画の上の操作ボタンを常に出す */
+@media (hover: none) {
+  .smallBar {
+    opacity: 1;
+  }
+}
+
+/* スマホ */
+@media (max-width: 760px) {
+  .stage,
+  .video[data-mode="large"] {
+    --np-left: 0px;
+    --np-right: 0px;
+    --np-top: var(--safe-top);
+    --np-width: 100vw;
+    --np-height: calc(100vw * 9 / 16);
+  }
+  .stage {
+    left: 0;
+    padding: var(--np-top) 0 0;
+    overflow-y: auto;
+  }
+  .stageInfo {
+    width: 100%;
+    padding: 0 var(--space-4);
+  }
+  .stageActions {
+    padding-bottom: var(--space-6);
+  }
+  .video[data-mode="large"] {
+    left: 0;
+    border-radius: 0;
+  }
+  /* YouTube の規約で 200×200 以上が必要 */
+  .video[data-mode="small"],
+  .video[data-mode="small"][data-queue],
+  .video[data-mode="small"][data-corner="left"] {
+    left: auto;
+    right: var(--space-3);
+    bottom: calc(var(--chrome-bottom) + var(--space-3));
+    width: min(356px, calc(100vw - var(--space-6)));
+    height: 200px;
+  }
+  .queue {
+    left: 0;
+    width: auto;
+    border-left: none;
+  }
 }

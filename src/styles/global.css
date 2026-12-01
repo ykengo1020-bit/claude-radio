@@ -90,3 +90,22 @@ a {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* タッチ操作の端末: 押したときの灰色の四角を消し、ホバーで出す操作は常に出す */
+@media (hover: none) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  [data-hover-reveal] {
+    opacity: 1 !important;
+  }
+}
+
+/* iPhone では 16px 未満の入力欄にフォーカスすると画面が拡大されるので防ぐ */
+@media (max-width: 760px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

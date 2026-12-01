@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { ipc, isTauri } from "@/lib/ipc";
+import { ipc } from "@/lib/ipc";
 import { useApiKeyStore } from "@/stores/apiKeyStore";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -12,7 +12,7 @@ export function useChannelRefresh() {
   const hasKey = useApiKeyStore((s) => s.statuses.youtube?.configured ?? false);
 
   useEffect(() => {
-    if (!isTauri() || !hasKey) return;
+    if (!hasKey) return;
     let stopped = false;
     const run = async () => {
       try {
@@ -28,7 +28,10 @@ export function useChannelRefresh() {
     };
     const first = window.setTimeout(run, 5000);
     // 実際に確認するかは Rust 側が「前回からの経過時間」で判断する
-    const timer = window.setInterval(run, Math.max(5, Math.min(interval, 30)) * 60_000);
+    const timer = window.setInterval(
+      run,
+      Math.max(5, Math.min(interval, 30)) * 60_000,
+    );
     return () => {
       stopped = true;
       window.clearTimeout(first);

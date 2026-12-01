@@ -1,10 +1,32 @@
-# Claude Radio
+# Stream Player
+
+好きなチャンネルと AI のおすすめを、途切れず流し続けるプレイヤー（Windows・iPhone・iPad）。
+
+（旧名: Claude Radio）
 
 「YouTubeを、自分だけのラジオ局に。」— Windows 向け YouTube ラジオアプリ（Tauri 2 + React + TypeScript + SQLite）
 
 設計・DB・実装計画は [docs/DESIGN.md](docs/DESIGN.md) を参照してください。
 
-## 現在の状態: v0.6.0
+## 現在の状態: v0.7.0
+
+### v0.7.0（iPhone・iPad 対応と Google アカウントでの同期）
+- 名前を「Stream Player」に変更（PC のデータや API キーはそのまま引き継ぎ）
+- iPhone・iPad 用の Web 版（GitHub Pages）。Safari で開いて「ホーム画面に追加」するとアプリのように使える
+  - スマホは下タブ・小さなプレイヤー、iPad 縦はアイコンだけのサイドバー
+  - データは端末のブラウザの中（IndexedDB）に保存。API キーも端末の中だけ
+- Google アカウントで PC・iPhone・iPad の間を同期（マイチャンネル・カテゴリー・視聴済み・途中の位置・履歴・お気に入り・プレイリスト・ラジオ局・AI の好みと会話・設定）
+  - 保存先は Google ドライブのアプリ専用の見えない場所（drive.appdata）。API キーは同期しない
+  - 消したものは「消した記録」で伝えるので、ほかの端末からよみがえらない
+
+### 同期のしくみ（開発者向け）
+- `src-tauri/src/db/migrations/0005_sync.sql`: uid・updated_at・削除の記録（トリガー）
+- `src/features/sync/snapshot.ts`: 書き出し・まとめ・書き込み（PC と Web で共通）
+- PC: `commands/sync.rs`（決まった表だけ読み書きできる窓口）、`commands/google.rs`（ブラウザでログイン・PKCE）
+  - ビルド時に GitHub Secrets の `GOOGLE_DESKTOP_CLIENT_ID` / `GOOGLE_DESKTOP_CLIENT_SECRET` を組み込む
+- Web: `src/web/`（Rust のコマンドと同じものを sql.js で実装）、ログインは Google Identity Services
+
+## v0.6.0
 
 ### v0.6.0（AI がもっと賢く・ChatGPT 風の会話）
 - AI があなたの視聴データ（再生履歴・聴いた長さ・時間帯・よく聴く／飛ばすチャンネル・カテゴリー・メモ・お気に入り）をまとめて理解

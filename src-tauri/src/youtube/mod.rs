@@ -42,7 +42,7 @@ fn http_client() -> AppResult<reqwest::Client> {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
-        .user_agent(concat!("ClaudeRadio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("StreamPlayer/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| AppError::Internal(e.to_string()))
 }

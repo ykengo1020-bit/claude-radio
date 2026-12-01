@@ -2,8 +2,8 @@
  * Rust バックエンドとの唯一の接点。
  * コンポーネントから直接 invoke() を呼ばず、必ずここの関数を使う。
  *
- * Tauri 外（`npm run dev` をブラウザで開いた場合）は UI 確認用のプレビューモードで動き、
- * 設定は sessionStorage にだけ保存される。APIキーは扱わない。
+ * Tauri 外（iPhone・iPad などのブラウザ）では、同じコマンドを TypeScript で実装した
+ * Web 版のバックエンド（src/web）で動く。
  */
 import { invoke } from "@tauri-apps/api/core";
 
@@ -42,20 +42,26 @@ import type {
   WatchCounts,
   WatchFilter,
 } from "@/types/youtube";
-import {
-  DEFAULT_SETTINGS,
-  type AiProviderId,
-  type AppInfo,
-  type AppSettings,
-  type SecretKind,
-  type SecretStatus,
+import type {
+  AiProviderId,
+  AppInfo,
+  AppSettings,
+  SecretKind,
+  SecretStatus,
 } from "@/types/settings";
 
 export const isTauri = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  if (!isTauri()) return preview<T>(cmd, args);
+  if (!isTauri()) {
+    try {
+      const { webInvoke } = await import("@/web/backend");
+      return await webInvoke<T>(cmd, args);
+    } catch (e) {
+      throw AppError.from(e);
+    }
+  }
   try {
     return await invoke<T>(cmd, args);
   } catch (e) {
@@ -174,7 +180,23 @@ export const ipc = {
   stationDelete: (id: number) => call<void>("station_delete", { id }),
   radioLocalCandidates: (config: StationConfig, excludeIds: string[], limit?: number) =>
     call<Video[]>("radio_local_candidates", { config, excludeIds, limit }),
+
+  // 端末間の同期（src/features/sync だけが使う）
+  syncQuery: (sql: string, params: unknown[] = []) => call<Record<string, unknown>[]>("sync_query", { sql, params }),
+  syncExecute: (statements: { sql: string; params?: unknown[] }[]) =>
+    call<number>("sync_execute", { statements: statements.map((s) => ({ sql: s.sql, params: s.params ?? [] })) }),
+  // Google 連携（デスクトップ版。Web 版は src/features/sync/auth.ts がブラウザで行う）
+  googleSignIn: () => call<GoogleStatus>("google_sign_in"),
+  googleStatus: () => call<GoogleStatus>("google_status"),
+  googleAccessToken: () => call<string>("google_access_token"),
+  googleSignOut: () => call<void>("google_sign_out"),
 };
+
+export interface GoogleStatus {
+  available: boolean;
+  connected: boolean;
+  email: string | null;
+}
 
 /**
  * 返事を少しずつ受け取りながら AI に問い合わせる。
@@ -186,7 +208,14 @@ export async function aiChatStream(
   requestId: string,
   onDelta: (text: string) => void,
 ): Promise<ChatResponse> {
-  if (!isTauri()) return ipc.aiChat(request, provider);
+  if (!isTauri()) {
+    try {
+      const { webChatStream } = await import("@/web/backend");
+      return await webChatStream(request, provider, requestId, onDelta);
+    } catch (e) {
+      throw AppError.from(e);
+    }
+  }
   let unlisten: (() => void) | null = null;
   try {
     const { listen } = await import("@tauri-apps/api/event");
@@ -224,84 +253,6 @@ export async function onOllamaPullProgress(cb: (p: PullProgress) => void): Promi
     // 進捗が見えないだけで、ダウンロード自体は続行できる
     return () => {};
   }
-}
-
-// ── ブラウザプレビュー用の簡易実装 ─────────────────────────
-
-const PREVIEW_KEY = "claude-radio-preview-settings";
-
-function previewSettings(): AppSettings {
-  try {
-    const raw = sessionStorage.getItem(PREVIEW_KEY);
-    return raw ? { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettings>) } : DEFAULT_SETTINGS;
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-async function preview<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const result = ((): unknown => {
-    switch (cmd) {
-      case "get_app_info":
-        return { version: "preview", dataDir: "-", dbPath: "(ブラウザプレビュー)", schemaVersion: 0 };
-      case "get_settings":
-        return previewSettings();
-      case "update_settings": {
-        const next = { ...previewSettings(), ...(args?.patch as Partial<AppSettings>) };
-        try {
-          sessionStorage.setItem(PREVIEW_KEY, JSON.stringify(next));
-        } catch {
-          /* 保存できなくてもプレビューは続行 */
-        }
-        return next;
-      }
-      case "reset_settings":
-        try {
-          sessionStorage.removeItem(PREVIEW_KEY);
-        } catch {
-          /* noop */
-        }
-        return DEFAULT_SETTINGS;
-      case "get_api_key_status":
-        return (["youtube", "claude", "gemini", "groq", "openrouter", "openai", "custom"] as const).map((kind) => ({
-          kind,
-          configured: false,
-          hint: null,
-        }));
-      case "ai_get_conversation":
-      case "ai_new_conversation":
-        return { id: 0, messages: [] };
-      case "ai_append_messages":
-        return [];
-      case "ai_conversation_list":
-      case "ai_memory_list":
-        return [];
-      case "ollama_status":
-        return { running: false, version: null, models: [] };
-      case "home_feed":
-        return { continueWatching: [], newFromChannels: [], unwatched: [], recent: [], favorites: [] };
-      case "queue_get":
-        return { items: [], currentId: null, shuffle: false, repeat: "off" };
-      case "channel_list":
-      case "category_list":
-      case "station_list":
-      case "playlist_list":
-      case "favorites_list":
-      case "history_list":
-      case "watch_list":
-        return [];
-      case "watch_counts":
-        return { unwatched: 0, inProgress: 0, watched: 0 };
-      case "yt_quota":
-        return { usedToday: 0, dailyLimit: 10000 };
-      case "set_api_key":
-      case "delete_api_key":
-        throw new AppError("preview", "APIキーはデスクトップアプリでのみ保存できます");
-      default:
-        throw new AppError("preview", `プレビューでは未対応の操作です: ${cmd}`);
-    }
-  })();
-  return result as T;
 }
 
 /** 外部リンクを既定のブラウザで開く（https のみ） */

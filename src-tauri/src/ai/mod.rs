@@ -180,7 +180,7 @@ pub fn http() -> AppResult<reqwest::Client> {
         .connect_timeout(Duration::from_secs(10))
         // ローカル AI は初回のモデル読み込みに時間がかかる
         .timeout(Duration::from_secs(300))
-        .user_agent(concat!("ClaudeRadio/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("StreamPlayer/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| AppError::Internal(e.to_string()))
 }

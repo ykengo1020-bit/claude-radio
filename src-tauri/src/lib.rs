@@ -60,6 +60,12 @@ pub fn run() {
             commands::ai::ai_memory_add,
             commands::ai::ai_memory_delete,
             commands::ai::ai_memory_clear,
+            commands::sync::sync_query,
+            commands::sync::sync_execute,
+            commands::google::google_sign_in,
+            commands::google::google_status,
+            commands::google::google_access_token,
+            commands::google::google_sign_out,
             commands::ai::ai_conversation_list,
             commands::ai::ai_conversation_get,
             commands::ai::ai_conversation_rename,
@@ -118,5 +124,5 @@ pub fn run() {
             commands::library::radio_local_candidates,
         ])
         .run(tauri::generate_context!())
-        .expect("Claude Radio の起動に失敗しました");
+        .expect("Stream Player の起動に失敗しました");
 }

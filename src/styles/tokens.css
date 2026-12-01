@@ -110,8 +110,41 @@
   --content-max: 1200px;
   /* 小さな動画プレイヤーのぶんの下余白（PlayerHost が設定） */
   --pip-space: 0px;
+  /* スマホの下タブ（スマホ以外は 0） */
+  --tabbar-height: 0px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  /* 画面の余白（AI ディレクターなど全面表示の画面が打ち消すときにも使う） */
+  --content-pad-top: var(--space-8);
+  --content-pad-x: var(--space-10);
+  --content-pad-bottom: var(--space-12);
+  /* 画面下に固定されている部分の高さの合計 */
+  --chrome-bottom: calc(var(--player-height) + var(--tabbar-height));
 
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur-fast: 120ms;
   --dur: 180ms;
+}
+
+/* iPad（縦）や狭いウィンドウ: サイドバーをアイコンだけにする */
+@media (max-width: 1100px) {
+  :root {
+    --sidebar-width: 72px;
+    --content-pad-x: var(--space-6);
+  }
+}
+
+/* スマホ: サイドバーの代わりに下タブ */
+@media (max-width: 760px) {
+  :root {
+    --sidebar-width: 0px;
+    --player-height: 64px;
+    --tabbar-height: calc(54px + var(--safe-bottom));
+    --content-pad-top: calc(var(--space-4) + var(--safe-top));
+    --content-pad-x: var(--space-4);
+    --content-pad-bottom: var(--space-8);
+    --text-md: 14.5px;
+    --text-sm: 13px;
+    --text-2xl: 24px;
+  }
 }

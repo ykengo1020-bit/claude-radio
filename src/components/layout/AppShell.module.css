@@ -1,10 +1,11 @@
 .shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) var(--player-height);
+  grid-template-rows: minmax(0, 1fr) var(--player-height) var(--tabbar-height);
   grid-template-areas:
     "sidebar main"
-    "player player";
+    "player player"
+    "tabbar tabbar";
   height: 100%;
 }
 .main {
@@ -14,17 +15,25 @@
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .content {
   width: 100%;
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--space-8) var(--space-10) calc(var(--space-12) + var(--pip-space));
+  padding: var(--content-pad-top) var(--content-pad-x)
+    calc(var(--content-pad-bottom) + var(--pip-space));
 }
-.previewBanner {
-  padding: var(--space-2) var(--space-10);
-  background: var(--accent-soft);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  text-align: center;
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "main"
+      "player"
+      "tabbar";
+  }
+  .main {
+    scrollbar-gutter: auto;
+  }
 }

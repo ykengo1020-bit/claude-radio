@@ -10,7 +10,7 @@ import { Slider } from "@/components/ui/Slider";
 import { Toggle } from "@/components/ui/Toggle";
 import { errorMessage } from "@/lib/errors";
 import { formatMinutes } from "@/lib/format";
-import { ipc } from "@/lib/ipc";
+import { ipc, isTauri } from "@/lib/ipc";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { toast } from "@/stores/toastStore";
 import { PLAYBACK_RATES, type AppInfo, type ScreenKey, type Theme, type VideoSize } from "@/types/settings";
@@ -18,6 +18,7 @@ import { AiKnowledge } from "./AiKnowledge";
 import { AiSettings } from "./AiSettings";
 import { ApiKeyField } from "./ApiKeyField";
 import { SettingsGroup, SettingsRow } from "./SettingsRow";
+import { SyncSettings } from "./SyncSettings";
 import styles from "./SettingsPage.module.css";
 
 const THEME_OPTIONS: Option<Theme>[] = [
@@ -84,7 +85,11 @@ export function SettingsPage() {
 
       <SettingsGroup
         title="YouTube"
-        description="キーはこのPCの資格情報マネージャーに暗号化して保存され、アプリの画面やデータベースには残りません。"
+        description={
+          isTauri()
+            ? "キーはこのPCの資格情報マネージャーに暗号化して保存され、アプリの画面やデータベースには残りません。"
+            : "キーはこの端末のこのアプリの中だけに保存されます。Google ドライブの同期には含まれないので、端末ごとに登録してください。"
+        }
       >
         <ApiKeyField
           kind="youtube"
@@ -99,6 +104,8 @@ export function SettingsPage() {
       <AiSettings />
 
       <AiKnowledge />
+
+      <SyncSettings />
 
       <SettingsGroup title="再生">
         <SettingsRow label="自動再生" description="キューが終わったら、ラジオの条件に合う次の動画を自動で再生します">

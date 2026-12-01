@@ -1,7 +1,10 @@
 .player {
   grid-area: player;
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.4fr) minmax(220px, 1fr);
+  grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.4fr) minmax(
+      220px,
+      1fr
+    );
   align-items: center;
   gap: var(--space-6);
   height: var(--player-height);
@@ -154,4 +157,41 @@
 .close {
   flex: none;
   margin-left: auto;
+}
+
+/* スマホ: 再生中の動画・再生・次・キューだけ。シークバーは上端の細い線 */
+@media (max-width: 760px) {
+  .player {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--space-1);
+    padding: 0 var(--space-2) 0 var(--space-3);
+  }
+  .optional {
+    display: none !important;
+  }
+  .artwork {
+    width: 44px;
+    height: 44px;
+  }
+  .center {
+    display: contents;
+  }
+  .controls {
+    gap: 0;
+  }
+  .seek {
+    position: absolute;
+    top: -9px;
+    left: 0;
+    right: 0;
+    max-width: none;
+    gap: 0;
+  }
+  .time {
+    display: none;
+  }
+  .right {
+    gap: 0;
+  }
 }
