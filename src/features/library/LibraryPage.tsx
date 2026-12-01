@@ -8,6 +8,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { VideoGrid } from "@/components/video/VideoCard";
 import { VideoRow } from "@/components/video/VideoRow";
 import { usePlayerStore } from "@/features/player/playerStore";
+import { forRandomPlay } from "@/features/radio/watchedFilter";
 import { QueuePanel } from "@/features/player/QueuePanel";
 import { errorMessage } from "@/lib/errors";
 import { ipc } from "@/lib/ipc";
@@ -58,7 +59,7 @@ function Favorites() {
           <Button variant="primary" icon={<Play size={14} />} onClick={() => void usePlayerStore.getState().playNow(videos)}>
             すべて再生
           </Button>
-          <Button icon={<Shuffle size={14} />} onClick={() => void usePlayerStore.getState().playNow([...videos].sort(() => Math.random() - 0.5))}>
+          <Button icon={<Shuffle size={14} />} onClick={() => void usePlayerStore.getState().playNow(forRandomPlay(videos))}>
             シャッフル再生
           </Button>
         </div>
@@ -143,7 +144,7 @@ function PlaylistDetail({ playlist, onBack, onDeleted }: { playlist: Playlist; o
         <Button variant="primary" icon={<Play size={14} />} disabled={!playable.length} onClick={() => void usePlayerStore.getState().playNow(playable)}>
           すべて再生
         </Button>
-        <Button icon={<Shuffle size={14} />} disabled={!playable.length} onClick={() => void usePlayerStore.getState().playNow([...playable].sort(() => Math.random() - 0.5))}>
+        <Button icon={<Shuffle size={14} />} disabled={!playable.length} onClick={() => void usePlayerStore.getState().playNow(forRandomPlay(playable))}>
           シャッフル
         </Button>
         {!playlist.systemKey && (

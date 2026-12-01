@@ -11,6 +11,7 @@ import { Toggle } from "@/components/ui/Toggle";
 import { VideoGrid } from "@/components/video/VideoCard";
 import { formatCount } from "@/features/discover/ChannelResult";
 import { usePlayerStore } from "@/features/player/playerStore";
+import { forRandomPlay } from "@/features/radio/watchedFilter";
 import { errorMessage } from "@/lib/errors";
 import { formatRelative } from "@/lib/format";
 import { ipc, openExternal } from "@/lib/ipc";
@@ -211,7 +212,7 @@ export function ChannelPage() {
             <Button icon={<Play size={14} />} disabled={!playable.length} onClick={() => void playNow(playable)}>
               表示中をすべて再生
             </Button>
-            <Button icon={<Shuffle size={14} />} disabled={!playable.length} onClick={() => void playNow([...playable].sort(() => Math.random() - 0.5))}>
+            <Button icon={<Shuffle size={14} />} disabled={!playable.length} onClick={() => void playNow(forRandomPlay(playable))}>
               シャッフル
             </Button>
             <IconButton

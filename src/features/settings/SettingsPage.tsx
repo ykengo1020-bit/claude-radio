@@ -133,6 +133,24 @@ export function SettingsPage() {
         </SettingsRow>
       </SettingsGroup>
 
+      <SettingsGroup title="視聴済みの扱い" description="「もう見た」動画をどう扱うかを決めます">
+        <SettingsRow label="再生バーに「視聴済みにする」ボタンを出す" description="下の再生バーの ✓ ボタンで、再生中の動画をもう見たことにできます">
+          <Toggle label="視聴済みボタン" checked={s.showMarkWatchedButton} onChange={(v) => update({ showMarkWatchedButton: v })} />
+        </SettingsRow>
+        <SettingsRow label="視聴済みにしたら次の動画へ進む">
+          <Toggle label="次へ進む" checked={s.markWatchedSkips} disabled={!s.showMarkWatchedButton} onChange={(v) => update({ markWatchedSkips: v })} />
+        </SettingsRow>
+        <SettingsRow label="視聴済みの動画をわかりやすく表示" description="サムネイルを暗くして「視聴済み」と表示します（チャンネルページ・一覧など）">
+          <Toggle label="視聴済みを表示" checked={s.highlightWatched} onChange={(v) => update({ highlightWatched: v })} />
+        </SettingsRow>
+        <SettingsRow
+          label="選曲で視聴済みを流さない"
+          description="シャッフル再生・ラジオ・AI の選曲・自動再生で、視聴済みの動画を外します。ラジオ局ごとに「視聴済みも流す」と指定した場合はそちらが優先されます"
+        >
+          <Toggle label="選曲で視聴済みを流さない" checked={s.excludeWatchedInRandom} onChange={(v) => update({ excludeWatchedInRandom: v })} />
+        </SettingsRow>
+      </SettingsGroup>
+
       <SettingsGroup title="表示">
         <SettingsRow label="テーマ">
           <Segmented label="テーマ" value={s.theme} options={THEME_OPTIONS} onChange={(v) => update({ theme: v })} />

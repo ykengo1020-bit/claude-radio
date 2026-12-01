@@ -171,12 +171,30 @@ export function WatchStatusPage() {
             お気に入り
           </Button>
           {tab !== "watched" && (
-            <Button size="sm" icon={<CheckCheck size={13} />} onClick={() => void bulk(() => ipc.watchSetStatus([...selected], "watched"), "視聴済みにしました")}>
+            <Button
+              size="sm"
+              icon={<CheckCheck size={13} />}
+              onClick={() =>
+                void bulk(
+                  () => ipc.watchSetStatus([...selected], "watched").then(() => useLibraryStore.getState().overrideStatus([...selected], "watched")),
+                  "視聴済みにしました",
+                )
+              }
+            >
               視聴済みにする
             </Button>
           )}
           {tab !== "unwatched" && (
-            <Button size="sm" icon={<RotateCcw size={13} />} onClick={() => void bulk(() => ipc.watchSetStatus([...selected], "unwatched"), "未視聴に戻しました")}>
+            <Button
+              size="sm"
+              icon={<RotateCcw size={13} />}
+              onClick={() =>
+                void bulk(
+                  () => ipc.watchSetStatus([...selected], "unwatched").then(() => useLibraryStore.getState().overrideStatus([...selected], "unwatched")),
+                  "未視聴に戻しました",
+                )
+              }
+            >
               未視聴に戻す
             </Button>
           )}

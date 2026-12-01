@@ -12,6 +12,7 @@ import { errorMessage } from "@/lib/errors";
 import { ipc } from "@/lib/ipc";
 import { useApiKeyStore } from "@/stores/apiKeyStore";
 import { useLibraryStore } from "@/stores/libraryStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import type { HomeFeed, Video } from "@/types/youtube";
 import styles from "./HomePage.module.css";
 
@@ -148,7 +149,8 @@ function AiRecommendations({ enabled, recent }: { enabled: boolean; recent: Vide
       }
       const r = await ipc.ytSearch(queries[0]!, { kind: "video", maxResults: 16 });
       const seen = new Set(recent.map((v) => v.id));
-      aiCache = { queries, videos: r.videos.filter((v) => !seen.has(v.id) && !v.isShort) };
+      const skipWatched = useSettingsStore.getState().settings.excludeWatchedInRandom;
+      aiCache = { queries, videos: r.videos.filter((v) => !seen.has(v.id) && !v.isShort && !(skipWatched && v.watchStatus === "watched")) };
       setState(aiCache);
     } catch (e) {
       setError(errorMessage(e));

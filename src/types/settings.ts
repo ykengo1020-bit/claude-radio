@@ -29,6 +29,10 @@ export interface AppSettings {
   ollamaUrl: string;
   lmstudioUrl: string;
   customBaseUrl: string;
+  showMarkWatchedButton: boolean;
+  markWatchedSkips: boolean;
+  highlightWatched: boolean;
+  excludeWatchedInRandom: boolean;
 }
 
 export type AiProviderId = "ollama" | "lmstudio" | "claude" | "gemini" | "groq" | "openrouter" | "openai" | "custom";
@@ -49,6 +53,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ollamaUrl: "http://localhost:11434",
   lmstudioUrl: "http://localhost:1234",
   customBaseUrl: "",
+  showMarkWatchedButton: true,
+  markWatchedSkips: true,
+  highlightWatched: true,
+  excludeWatchedInRandom: true,
 };
 
 export const PLAYBACK_RATES = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;

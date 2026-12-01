@@ -15,6 +15,7 @@ import { GENRES } from "@/features/radio/stationEngine";
 import { errorMessage } from "@/lib/errors";
 import { ipc } from "@/lib/ipc";
 import { useApiKeyStore } from "@/stores/apiKeyStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import type { ChannelInfo, PlaylistInfo, SearchKind, SearchOptions, Video } from "@/types/youtube";
 import { ChannelResult } from "./ChannelResult";
 import { PlaylistResult, PlaylistView } from "./PlaylistView";
@@ -102,7 +103,10 @@ export function DiscoverPage() {
         if (m === "ai") {
           const queries = (await suggestQueries(q, [])) ?? [q];
           const all = await Promise.all(queries.slice(0, 2).map((x) => ipc.ytSearch(x, { kind: "video", maxResults: 12 })));
-          const videos = [...new Map(all.flatMap((r) => r.videos).map((v) => [v.id, v])).values()];
+          const skipWatched = useSettingsStore.getState().settings.excludeWatchedInRandom;
+          const videos = [...new Map(all.flatMap((r) => r.videos).map((v) => [v.id, v])).values()].filter(
+            (v) => !(skipWatched && v.watchStatus === "watched"),
+          );
           setResults({ ...EMPTY, videos, aiQueries: queries.slice(0, 2) });
         } else {
           const r = await ipc.ytSearch(q, {

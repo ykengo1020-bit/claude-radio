@@ -11,6 +11,7 @@ import { useLibraryStore } from "@/stores/libraryStore";
 import { toast } from "@/stores/toastStore";
 import type { Station, StationConfig, StationSource } from "@/types/youtube";
 import { GENRES } from "./stationEngine";
+import { excludeWatchedByDefault } from "./watchedFilter";
 import styles from "./StationEditor.module.css";
 
 const SOURCES: { value: StationSource; label: string }[] = [
@@ -38,7 +39,7 @@ const MAX_DURATION = [
   { value: 3600, label: "1 時間まで" },
 ];
 
-const DEFAULT: StationConfig = { source: "all_channels", excludeWatched: true, excludeLive: true, excludeShorts: true, shuffle: true };
+const DEFAULT: StationConfig = { source: "all_channels", excludeLive: true, excludeShorts: true, shuffle: true };
 
 interface Props {
   open: boolean;
@@ -57,7 +58,7 @@ export function StationEditor({ open, station, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!open) return;
     setName(station?.name ?? "");
-    setC(station ? { ...DEFAULT, ...station.config } : DEFAULT);
+    setC(station ? { ...DEFAULT, ...station.config } : { ...DEFAULT, excludeWatched: excludeWatchedByDefault() });
   }, [open, station]);
 
   const patch = (p: Partial<StationConfig>) => setC((x) => ({ ...x, ...p }));

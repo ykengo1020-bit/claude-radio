@@ -8,6 +8,7 @@ import { rankCandidates, suggestQueries } from "@/features/ai-director/aiHelpers
 import { ipc } from "@/lib/ipc";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { StationConfig, Video } from "@/types/youtube";
+import { withWatchedDefault } from "./watchedFilter";
 
 export interface ActiveStation {
   id: number | null;
@@ -44,7 +45,7 @@ function passes(v: Video, c: StationConfig, exclude: Set<string>): boolean {
   if ((c.excludeShorts ?? true) && v.isShort) return false;
   if ((c.excludeLive ?? true) && (v.liveStatus === "live" || v.liveStatus === "upcoming")) return false;
   if (v.liveStatus === "upcoming") return false;
-  if ((c.excludeWatched ?? true) && v.watchStatus === "watched") return false;
+  if (c.excludeWatched !== false && v.watchStatus === "watched") return false;
   if (c.excludedChannelIds?.includes(v.channelId)) return false;
   if (c.minDuration && (v.durationSec ?? 0) < c.minDuration) return false;
   if (c.maxDuration && (v.durationSec ?? Infinity) > c.maxDuration) return false;
@@ -83,7 +84,8 @@ async function searchMore(station: ActiveStation, query: string, exclude: Set<st
  * 次に流す動画を最大 count 件返す。exclude はキューや履歴に既にある動画 ID
  */
 export async function nextBatch(station: ActiveStation, exclude: Set<string>, recentTitles: string[], count = 8): Promise<Video[]> {
-  const c = station.config;
+  // 「視聴済みを除外」が指定されていなければ設定の値を使う
+  const c = withWatchedDefault(station.config);
   const autoSelect = useSettingsStore.getState().settings.autoSelect;
   let pool: Video[] = [];
 
@@ -100,13 +102,13 @@ export async function nextBatch(station: ActiveStation, exclude: Set<string>, re
       }
       if (pool.length < count) {
         const g = GENRES.find((x) => x.id === c.genreId);
-        pool = pool.concat(await searchMore(station, g?.query ?? "おすすめ", exclude));
+        pool = pool.concat(await searchMore({ ...station, config: c }, g?.query ?? "おすすめ", exclude));
       }
       if (c.shuffle ?? true) pool = shuffle(pool);
       break;
     }
     case "search":
-      pool = await searchMore(station, c.query ?? "", exclude);
+      pool = await searchMore({ ...station, config: c }, c.query ?? "", exclude);
       if (c.shuffle ?? true) pool = shuffle(pool);
       break;
     case "ai": {
@@ -115,7 +117,7 @@ export async function nextBatch(station: ActiveStation, exclude: Set<string>, re
       }
       for (const q of station.aiQueries) {
         if (pool.length >= count * 2) break;
-        pool = pool.concat(await searchMore(station, q, new Set([...exclude, ...pool.map((p) => p.id)])));
+        pool = pool.concat(await searchMore({ ...station, config: c }, q, new Set([...exclude, ...pool.map((p) => p.id)])));
       }
       // 検索語を使い切ったら作り直す
       if (pool.length === 0) {

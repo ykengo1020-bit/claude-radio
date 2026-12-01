@@ -32,7 +32,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   load: async () => {
     set({ status: "loading", loadError: null });
     try {
-      const s = await ipc.getSettings();
+      // 古いバックエンドなどで項目が欠けていても既定値で補う
+      const s = { ...DEFAULT_SETTINGS, ...(await ipc.getSettings()) };
       set({ settings: s, persisted: s, status: "ready" });
     } catch (e) {
       set({ status: "error", loadError: errorMessage(e) });
@@ -52,7 +53,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const patch = pending;
     pending = {};
     try {
-      const saved = await ipc.updateSettings(patch);
+      const saved = { ...DEFAULT_SETTINGS, ...(await ipc.updateSettings(patch)) };
       // 保存中に更に変更されていればそれを優先する
       set((s) => ({ persisted: saved, settings: { ...saved, ...pendingSnapshot(s.settings) } }));
     } catch (e) {

@@ -14,7 +14,8 @@
   transition: transform var(--dur) var(--ease), opacity var(--dur);
 }
 .thumb[data-watched] img {
-  opacity: 0.55;
+  opacity: 0.35;
+  filter: grayscale(0.6);
 }
 .thumbEmpty {
   width: 100%;
@@ -48,16 +49,19 @@
 }
 .watchedMark {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.7);
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.72);
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .progress {
   position: absolute;
@@ -304,4 +308,20 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.card[data-watched] .cardTitle,
+.row[data-watched] .rowTitle {
+  color: var(--text-tertiary);
+}
+.watchedLabel {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--fill-active);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  vertical-align: 1px;
 }

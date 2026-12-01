@@ -5,6 +5,8 @@
 import { create } from "zustand";
 
 import { nextBatch, type ActiveStation } from "@/features/radio/stationEngine";
+import { withWatchedDefault } from "@/features/radio/watchedFilter";
+import { useLibraryStore } from "@/stores/libraryStore";
 import { errorMessage } from "@/lib/errors";
 import { ipc } from "@/lib/ipc";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -69,6 +71,8 @@ interface PlayerState {
   setSleep: (minutes: number | null) => void;
   setExpanded: (v: boolean) => void;
   setQueueOpen: (v: boolean) => void;
+  /** 再生中の動画を視聴済みにする／未視聴に戻す */
+  toggleCurrentWatched: () => Promise<void>;
   /** 再生を終えてプレイヤーを閉じる（キューは残す） */
   closePlayer: () => Promise<void>;
   togglePipCorner: () => void;
@@ -233,7 +237,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
           // 自動再生: 登録チャンネルからおすすめを補充する
           const exclude = new Set(queue.items.map((i) => i.video.id));
           try {
-            const batch = await ipc.radioLocalCandidates({ source: "all_channels" }, [...exclude].slice(-500), 5);
+            const batch = await ipc.radioLocalCandidates(withWatchedDefault({ source: "all_channels" }), [...exclude].slice(-500), 5);
             if (batch.length) applyQueue(await ipc.queueAdd(batch.map((v) => v.id), "end", "auto"));
           } catch {
             /* 補充できなければ止まる */
@@ -349,6 +353,27 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
 
     setExpanded: (expanded) => set({ expanded }),
     setQueueOpen: (queueOpen) => set({ queueOpen }),
+
+    toggleCurrentWatched: async () => {
+      const v = get().current;
+      if (!v) return;
+      const toWatched = v.watchStatus !== "watched";
+      try {
+        await ipc.watchSetStatus([v.id], toWatched ? "watched" : "unwatched");
+        useLibraryStore.getState().overrideStatus([v.id], toWatched ? "watched" : "unwatched");
+        set({ current: { ...v, watchStatus: toWatched ? "watched" : "unwatched", progress: toWatched ? 1 : 0 } });
+        void get().refreshQueue();
+        useLibraryStore.getState().bump();
+        if (toWatched && useSettingsStore.getState().settings.markWatchedSkips) {
+          toast.success("視聴済みにしました。次の動画へ進みます");
+          await get().next(false);
+        } else {
+          toast.success(toWatched ? "視聴済みにしました" : "未視聴に戻しました");
+        }
+      } catch (e) {
+        toast.error(errorMessage(e));
+      }
+    },
 
     closePlayer: async () => {
       await get().saveProgress();

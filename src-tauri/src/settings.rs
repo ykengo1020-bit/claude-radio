@@ -63,6 +63,14 @@ pub struct AppSettings {
     pub lmstudio_url: String,
     /// OpenAI 互換のカスタム接続先（例: http://localhost:8080/v1）
     pub custom_base_url: String,
+    /// 再生バーに「視聴済みにする」ボタンを出す
+    pub show_mark_watched_button: bool,
+    /// 「視聴済みにする」を押したら次の動画へ進む
+    pub mark_watched_skips: bool,
+    /// 視聴済みの動画をわかりやすく表示する（暗く・ラベル付き）
+    pub highlight_watched: bool,
+    /// シャッフル・ラジオ・AI の選曲で、指定しない限り視聴済みを流さない
+    pub exclude_watched_in_random: bool,
 }
 
 impl Default for AppSettings {
@@ -83,6 +91,10 @@ impl Default for AppSettings {
             ollama_url: "http://localhost:11434".into(),
             lmstudio_url: "http://localhost:1234".into(),
             custom_base_url: String::new(),
+            show_mark_watched_button: true,
+            mark_watched_skips: true,
+            highlight_watched: true,
+            exclude_watched_in_random: true,
         }
     }
 }
@@ -196,6 +208,22 @@ mod tests {
     #[test]
     fn defaults_when_empty() {
         assert_eq!(load(&conn()).unwrap(), AppSettings::default());
+    }
+
+    #[test]
+    fn old_settings_get_new_defaults() {
+        let c = conn();
+        // v0.3 以前の保存形式（新しい項目が無い）
+        c.execute(
+            "INSERT INTO settings (key, value, updated_at) VALUES ('app', '{\"volume\":40}', 'x')",
+            [],
+        )
+        .unwrap();
+        let s = load(&c).unwrap();
+        assert_eq!(s.volume, 40);
+        assert!(s.show_mark_watched_button && s.exclude_watched_in_random);
+        let s = apply_patch(&c, serde_json::json!({ "excludeWatchedInRandom": false })).unwrap();
+        assert!(!s.exclude_watched_in_random);
     }
 
     #[test]

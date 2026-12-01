@@ -167,7 +167,13 @@ export async function onOllamaPullProgress(cb: (p: PullProgress) => void): Promi
   if (!isTauri()) return () => {};
   try {
     const { listen } = await import("@tauri-apps/api/event");
-    return await listen<PullProgress>("ollama-pull-progress", (e) => cb(e.payload));
+    const unlisten = await listen<PullProgress>("ollama-pull-progress", (e) => cb(e.payload));
+    return () => {
+      // 解除の失敗（既に解除済みなど）は無視する
+      void Promise.resolve()
+        .then(unlisten)
+        .catch(() => {});
+    };
   } catch {
     // 進捗が見えないだけで、ダウンロード自体は続行できる
     return () => {};

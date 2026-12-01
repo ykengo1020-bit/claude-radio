@@ -18,6 +18,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  CircleCheck,
 } from "lucide-react";
 
 import { IconButton } from "@/components/ui/Button";
@@ -48,6 +49,7 @@ export function MiniPlayer() {
   const volume = useSettingsStore((s) => s.settings.volume);
   const playbackRate = useSettingsStore((s) => s.settings.playbackRate);
   const sleepDefault = useSettingsStore((s) => s.settings.sleepTimerMin);
+  const showWatchedButton = useSettingsStore((s) => s.settings.showMarkWatchedButton);
   const update = useSettingsStore((s) => s.update);
 
   const [scrub, setScrub] = useState<number | null>(null);
@@ -126,6 +128,17 @@ export function MiniPlayer() {
           <IconButton label="次の動画" disabled={!hasMedia} onClick={() => void p.next()}>
             <SkipForward size={18} fill="currentColor" />
           </IconButton>
+          {showWatchedButton && (
+            <IconButton
+              label={current?.watchStatus === "watched" ? "視聴済み（押すと未視聴に戻す）" : "もう見たことにする（視聴済みにする）"}
+              size="sm"
+              active={current?.watchStatus === "watched"}
+              disabled={!hasMedia || isLive}
+              onClick={() => void p.toggleCurrentWatched()}
+            >
+              <CircleCheck size={16} />
+            </IconButton>
+          )}
           <IconButton
             label={queue.repeat === "one" ? "1 本リピート" : queue.repeat === "all" ? "キューをリピート" : "リピート"}
             size="sm"

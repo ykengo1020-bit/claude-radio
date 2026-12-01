@@ -42,8 +42,10 @@ export function useVideoActions(onChanged?: () => void) {
     }
   };
 
-  const items = (v: Video): MenuItem[] => {
+  const items = (video: Video): MenuItem[] => {
     const p = usePlayerStore.getState();
+    const override = useLibraryStore.getState().statusOverrides[video.id];
+    const v = override ? { ...video, watchStatus: override } : video;
     return [
       { label: v.watchStatus === "in_progress" ? "続きから再生" : "今すぐ再生", icon: <Play size={14} />, onSelect: () => void p.playNow([v]) },
       ...(v.watchStatus === "in_progress" ? [{ label: "最初から再生", icon: <RotateCcw size={14} />, onSelect: () => void p.playNow([v], "manual", true) }] : []),
@@ -60,8 +62,8 @@ export function useVideoActions(onChanged?: () => void) {
         : { label: "お気に入りに追加", icon: <Heart size={14} />, onSelect: () => void run(() => ipc.favoriteSet(v.id, true), "お気に入りに追加しました") },
       { label: "プレイリストに追加…", icon: <ListPlus size={14} />, onSelect: () => setPlaylistTarget([v]) },
       v.watchStatus === "watched"
-        ? { label: "未視聴に戻す", icon: <RotateCcw size={14} />, separatorBefore: true, onSelect: () => void run(() => ipc.watchSetStatus([v.id], "unwatched"), "未視聴に戻しました") }
-        : { label: "視聴済みにする", icon: <CheckCheck size={14} />, separatorBefore: true, onSelect: () => void run(() => ipc.watchSetStatus([v.id], "watched"), "視聴済みにしました") },
+        ? { label: "未視聴に戻す", icon: <RotateCcw size={14} />, separatorBefore: true, onSelect: () => void run(() => ipc.watchSetStatus([v.id], "unwatched").then(() => useLibraryStore.getState().overrideStatus([v.id], "unwatched")), "未視聴に戻しました") }
+        : { label: "視聴済みにする", icon: <CheckCheck size={14} />, separatorBefore: true, onSelect: () => void run(() => ipc.watchSetStatus([v.id], "watched").then(() => useLibraryStore.getState().overrideStatus([v.id], "watched")), "視聴済みにしました") },
       {
         label: "チャンネルを開く",
         icon: <UserRound size={14} />,

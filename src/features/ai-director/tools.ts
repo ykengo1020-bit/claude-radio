@@ -73,7 +73,7 @@ export const TOOL_DEFS: ToolDef[] = [
         source: { type: "string", enum: ["all_channels", "channel", "category", "genre", "search", "ai"] },
         value: { type: "string" },
         min_minutes: { type: "integer", minimum: 0, description: "この長さ以上の動画だけ（分）" },
-        include_watched: { type: "boolean", description: "視聴済みも流す（通常は false）" },
+        include_watched: { type: "boolean", description: "視聴済みも流す。利用者が「見たことあるのも流して」などと指定したときだけ true" },
       },
       ["source"],
     ),
@@ -106,6 +106,11 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "save_for_later",
     description: "動画を「後で聴く」プレイリストに追加する。「この動画は後で聴きたい」は再生中の動画 ID で呼ぶ。",
     parameters: obj({ video_ids: ids }, ["video_ids"]),
+  },
+  {
+    name: "mark_watched",
+    description: "動画を視聴済み（もう見た）にする。video_ids を省略すると再生中の動画。",
+    parameters: obj({ video_ids: ids }),
   },
   {
     name: "add_favorite",
@@ -275,7 +280,8 @@ export async function executeTool(call: ToolCall): Promise<ToolResult> {
         const value = String(a.value ?? "").trim();
         const lib = useLibraryStore.getState();
         const base: Partial<StationConfig> = {
-          excludeWatched: a.include_watched !== true,
+          // 指定が無ければ設定「選曲で視聴済みを流さない」に従う
+          excludeWatched: a.include_watched === true ? false : undefined,
           minDuration: Number(a.min_minutes) > 0 ? Number(a.min_minutes) * 60 : null,
         };
         let name: string;
@@ -373,6 +379,18 @@ export async function executeTool(call: ToolCall): Promise<ToolResult> {
         return done(n > 0 ? `「後で聴く」に ${n} 本追加` : "すでに「後で聴く」にあります");
       }
 
+      case "mark_watched": {
+        const list = idList(a) ?? (player.current ? [player.current.id] : null);
+        if (!list) return fail("視聴済みにする動画がありません");
+        if (player.current && list.length === 1 && list[0] === player.current.id && player.current.watchStatus !== "watched") {
+          await player.toggleCurrentWatched();
+        } else {
+          await ipc.watchSetStatus(list, "watched");
+          useLibraryStore.getState().bump();
+        }
+        return done(`${list.length} 本を視聴済みにしました`);
+      }
+
       case "add_favorite": {
         const list = idList(a);
         if (!list) return fail("動画 ID が正しくありません");
@@ -456,6 +474,10 @@ export function systemPrompt(): string {
     "- 「この動画は後で聴きたい」は再生中の動画 ID で save_for_later。",
     "- YouTube の検索はクォータを使う（1 回 100 ユニット・1 日 10,000）。1 回の依頼で 2 回まで。登録チャンネルのラジオはクォータを使わない。",
     "- チャンネル・動画・履歴・プレイリストの削除はできない。頼まれたら、画面から自分で操作するよう案内する。",
+    useSettingsStore.getState().settings.excludeWatchedInRandom
+      ? "- 視聴済み（status が watched）の動画は、利用者が見返したいと言わない限り選ばない。おすすめやラジオでも同じ。"
+      : "",
+    "- 「もう見た」「見たことにして」は再生中の動画を視聴済みにする（mark_watched）。",
     "- できないことを、できたように言わない。",
   ]
     .filter(Boolean)

@@ -4,6 +4,8 @@ import { MoreHorizontal, Play } from "lucide-react";
 import { Menu, useMenu } from "@/components/ui/Menu";
 import { usePlayerStore } from "@/features/player/playerStore";
 import { formatDuration, formatRelative } from "@/lib/format";
+import { useWatchStatus } from "@/stores/libraryStore";
+import { useSetting } from "@/stores/settingsStore";
 import type { Video } from "@/types/youtube";
 import { AddToPlaylistDialog } from "./AddToPlaylistDialog";
 import { ChannelLink } from "./ChannelLink";
@@ -37,12 +39,15 @@ export function VideoRow({ video, onChanged, selected, onSelect, leading, traili
   const menu = useMenu();
   const actions = useVideoActions(onChanged);
   const play = onPlay ?? (() => void playNow([video]));
+  const status = useWatchStatus(video.id, video.watchStatus);
+  const watched = useSetting("highlightWatched") && status === "watched";
 
   return (
     <div
       className={styles.row}
       data-active={active || undefined}
       data-dim={dim || undefined}
+      data-watched={watched || undefined}
       data-compact={compact || undefined}
       onContextMenu={menu.open}
       onDoubleClick={play}
@@ -66,6 +71,7 @@ export function VideoRow({ video, onChanged, selected, onSelect, leading, traili
       </button>
       <div className={styles.rowText}>
         <p className={styles.rowTitle} title={video.title}>
+          {watched && <span className={styles.watchedLabel}>視聴済み</span>}
           {video.title}
         </p>
         <p className={styles.rowMetaLine}>
