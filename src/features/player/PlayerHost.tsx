@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
-import { ExternalLink, Maximize2, Minimize2, Radio, X } from "lucide-react";
+import { ArrowLeftRight, Clock, ExternalLink, Heart, Maximize2, Minimize2, Plus, Radio, X } from "lucide-react";
 
-import { IconButton } from "@/components/ui/Button";
+import { Button, IconButton } from "@/components/ui/Button";
+import { ChannelLink } from "@/components/video/ChannelLink";
 import { errorMessage } from "@/lib/errors";
 import { formatRelative } from "@/lib/format";
-import { openExternal } from "@/lib/ipc";
+import { ipc, openExternal } from "@/lib/ipc";
+import { useLibraryStore } from "@/stores/libraryStore";
 import { toast } from "@/stores/toastStore";
 import * as yt from "./controller";
 import { usePlayerStore } from "./playerStore";
@@ -20,10 +22,9 @@ export function PlayerHost() {
   const current = usePlayerStore((s) => s.current);
   const expanded = usePlayerStore((s) => s.expanded);
   const queueOpen = usePlayerStore((s) => s.queueOpen);
-  const station = usePlayerStore((s) => s.station);
   const error = usePlayerStore((s) => s.playerError);
-  const setExpanded = usePlayerStore((s) => s.setExpanded);
-  const stopStation = usePlayerStore((s) => s.stopStation);
+  const corner = usePlayerStore((s) => s.pipCorner);
+  const { setExpanded, closePlayer, togglePipCorner } = usePlayerStore.getState();
 
   useEffect(() => {
     const el = slot.current;
@@ -48,48 +49,34 @@ export function PlayerHost() {
     document.documentElement.style.setProperty("--pip-space", mode === "small" ? "216px" : "0px");
   }, [mode]);
 
+  // Esc で大きな表示を閉じる
+  useEffect(() => {
+    if (mode !== "large") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("[role=dialog]")) setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mode, setExpanded]);
+
   return (
     <>
-      {mode === "large" && current && (
-        <div className={styles.stage} data-queue={queueOpen || undefined}>
-          <div className={styles.stageVideoSpace} />
-          <div className={styles.stageInfo}>
-            <div className={styles.stageText}>
-              <h2 className={styles.stageTitle} data-selectable>
-                {current.title}
-              </h2>
-              <p className={styles.stageMeta}>
-                {current.channelTitle}
-                {current.publishedAt && `・${formatRelative(current.publishedAt)}`}
-                {current.viewCount != null && `・${current.viewCount.toLocaleString("ja-JP")} 回視聴`}
-              </p>
-              {station && (
-                <p className={styles.stationLine}>
-                  <Radio size={13} /> {station.name} を再生中
-                  <button type="button" className={styles.linkButton} onClick={stopStation}>
-                    ラジオを止める
-                  </button>
-                </p>
-              )}
-            </div>
-            <IconButton label="YouTube で開く" onClick={() => void openExternal(`https://www.youtube.com/watch?v=${current.id}`)}>
-              <ExternalLink size={17} />
-            </IconButton>
-            <IconButton label="小さく表示" onClick={() => setExpanded(false)}>
-              <Minimize2 size={17} />
-            </IconButton>
-          </div>
-        </div>
-      )}
+      {mode === "large" && current && <Stage />}
 
-      <div className={styles.video} data-mode={mode} data-queue={queueOpen || undefined}>
+      <div className={styles.video} data-mode={mode} data-queue={queueOpen || undefined} data-corner={corner}>
         <div className={styles.frame}>
           <div ref={slot} />
         </div>
         {mode === "small" && (
           <div className={styles.smallBar}>
+            <IconButton label="反対側の隅へ移動" size="sm" onClick={togglePipCorner}>
+              <ArrowLeftRight size={14} />
+            </IconButton>
             <IconButton label="大きく表示" size="sm" onClick={() => setExpanded(true)}>
               <Maximize2 size={14} />
+            </IconButton>
+            <IconButton label="再生をやめて閉じる" size="sm" onClick={() => void closePlayer()}>
+              <X size={15} />
             </IconButton>
           </div>
         )}
@@ -117,5 +104,77 @@ export function PlayerHost() {
         </aside>
       )}
     </>
+  );
+}
+
+/** 大きな表示の下側（タイトル・チャンネル・操作） */
+function Stage() {
+  const current = usePlayerStore((s) => s.current)!;
+  const queueOpen = usePlayerStore((s) => s.queueOpen);
+  const station = usePlayerStore((s) => s.station);
+  const { setExpanded, stopStation, closePlayer } = usePlayerStore.getState();
+  const registered = useLibraryStore((s) => s.channels.some((c) => c.id === current.channelId));
+  const bump = useLibraryStore((s) => s.bump);
+
+  const run = async (fn: () => Promise<unknown>, msg: string) => {
+    try {
+      await fn();
+      toast.success(msg);
+      bump();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
+  return (
+    <div className={styles.stage} data-queue={queueOpen || undefined}>
+      <div className={styles.stageVideoSpace} />
+      <div className={styles.stageInfo}>
+        <div className={styles.stageText}>
+          <h2 className={styles.stageTitle} data-selectable>
+            {current.title}
+          </h2>
+          <p className={styles.stageMeta}>
+            <ChannelLink id={current.channelId} title={current.channelTitle} className={styles.stageChannel} />
+            {current.publishedAt && `・${formatRelative(current.publishedAt)}`}
+            {current.viewCount != null && `・${current.viewCount.toLocaleString("ja-JP")} 回視聴`}
+          </p>
+          {station && (
+            <p className={styles.stationLine}>
+              <Radio size={13} /> {station.name} を再生中
+              <button type="button" className={styles.linkButton} onClick={stopStation}>
+                ラジオを止める
+              </button>
+            </p>
+          )}
+          <div className={styles.stageActions}>
+            {!registered && (
+              <Button size="sm" icon={<Plus size={13} />} onClick={() => void run(() => ipc.channelAdd(current.channelId), "チャンネルを登録しました")}>
+                チャンネルを登録
+              </Button>
+            )}
+            <Button
+              size="sm"
+              icon={<Heart size={13} />}
+              onClick={() => void run(() => ipc.favoriteSet(current.id, !current.favorite), current.favorite ? "お気に入りから外しました" : "お気に入りに追加しました")}
+            >
+              {current.favorite ? "お気に入り済み" : "お気に入り"}
+            </Button>
+            <Button size="sm" icon={<Clock size={13} />} onClick={() => void run(() => ipc.watchLaterAdd([current.id]), "「後で聴く」に追加しました")}>
+              後で聴く
+            </Button>
+          </div>
+        </div>
+        <IconButton label="YouTube で開く" onClick={() => void openExternal(`https://www.youtube.com/watch?v=${current.id}`)}>
+          <ExternalLink size={17} />
+        </IconButton>
+        <IconButton label="小さく表示（Esc）" onClick={() => setExpanded(false)}>
+          <Minimize2 size={17} />
+        </IconButton>
+        <IconButton label="再生をやめて閉じる" onClick={() => void closePlayer()}>
+          <X size={18} />
+        </IconButton>
+      </div>
+    </div>
   );
 }

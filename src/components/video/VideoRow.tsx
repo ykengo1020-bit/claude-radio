@@ -6,6 +6,7 @@ import { usePlayerStore } from "@/features/player/playerStore";
 import { formatDuration, formatRelative } from "@/lib/format";
 import type { Video } from "@/types/youtube";
 import { AddToPlaylistDialog } from "./AddToPlaylistDialog";
+import { ChannelLink } from "./ChannelLink";
 import { Thumbnail } from "./VideoCard";
 import { useVideoActions } from "./useVideoActions";
 import styles from "./video.module.css";
@@ -24,11 +25,14 @@ interface Props {
   onPlay?: () => void;
   active?: boolean;
   dim?: boolean;
+  /** チャンネル名の後ろに出す情報（チャンネル名は自動で付く） */
   meta?: ReactNode;
   compact?: boolean;
+  /** チャンネル名を出さない（チャンネルページなど） */
+  hideChannel?: boolean;
 }
 
-export function VideoRow({ video, onChanged, selected, onSelect, leading, trailing, onPlay, active, dim, meta, compact }: Props) {
+export function VideoRow({ video, onChanged, selected, onSelect, leading, trailing, onPlay, active, dim, meta, compact, hideChannel }: Props) {
   const playNow = usePlayerStore((s) => s.playNow);
   const menu = useMenu();
   const actions = useVideoActions(onChanged);
@@ -64,16 +68,19 @@ export function VideoRow({ video, onChanged, selected, onSelect, leading, traili
         <p className={styles.rowTitle} title={video.title}>
           {video.title}
         </p>
-        <p className={styles.rowMeta}>
-          {meta ??
-            [
-              video.channelTitle,
-              video.liveStatus === "live" ? "ライブ中" : formatDuration(video.durationSec),
-              video.publishedAt && formatRelative(video.publishedAt),
-              video.watchStatus === "in_progress" && `途中 ${Math.round(video.progress * 100)}%`,
-            ]
-              .filter(Boolean)
-              .join("・")}
+        <p className={styles.rowMetaLine}>
+          {!hideChannel && <ChannelLink id={video.channelId} title={video.channelTitle} />}
+          <span className={styles.rowMetaRest}>
+            {!hideChannel && "・"}
+            {meta ??
+              [
+                video.liveStatus === "live" ? "ライブ中" : formatDuration(video.durationSec),
+                video.publishedAt && formatRelative(video.publishedAt),
+                video.watchStatus === "in_progress" && `途中 ${Math.round(video.progress * 100)}%`,
+              ]
+                .filter(Boolean)
+                .join("・")}
+          </span>
         </p>
       </div>
       {trailing}

@@ -45,12 +45,14 @@ interface PlayerState {
   source: PlaySource;
   historyId: number | null;
   sleepAt: number | null;
+  /** 小さな動画を表示する隅 */
+  pipCorner: "right" | "left";
   /** 互換用（AI ツールが参照） */
   shuffle: boolean;
   repeat: QueueView["repeat"];
 
   init: () => Promise<void>;
-  playNow: (videos: Video[], source?: PlaySource) => Promise<void>;
+  playNow: (videos: Video[], source?: PlaySource, fromStart?: boolean) => Promise<void>;
   enqueue: (videos: Video[], mode?: "next" | "end", addedBy?: "user" | "auto" | "ai") => Promise<void>;
   playItem: (itemId: number) => Promise<void>;
   next: (auto?: boolean) => Promise<void>;
@@ -67,6 +69,9 @@ interface PlayerState {
   setSleep: (minutes: number | null) => void;
   setExpanded: (v: boolean) => void;
   setQueueOpen: (v: boolean) => void;
+  /** 再生を終えてプレイヤーを閉じる（キューは残す） */
+  closePlayer: () => Promise<void>;
+  togglePipCorner: () => void;
   // プレイヤーからの通知
   onPlayerReady: () => void;
   onPlayerState: (state: number) => void;
@@ -97,14 +102,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
   const applyQueue = (q: QueueView) => set({ queue: q, shuffle: q.shuffle, repeat: q.repeat });
 
   /** キューの現在項目を読み込んで再生する */
-  const loadCurrent = (autoplay: boolean) => {
+  const loadCurrent = (autoplay: boolean, fromStart = false) => {
     const v = currentOf(get().queue);
     if (!v) {
       yt.stop();
       set({ current: null, isPlaying: false, positionSec: 0, durationSec: 0, historyId: null });
       return;
     }
-    const start = startPositionFor(v);
+    const start = fromStart ? 0 : startPositionFor(v);
     secondsSinceSave = 0;
     window.clearTimeout(errorSkipTimer);
     set({ current: v, positionSec: start, durationSec: v.durationSec ?? 0, historyId: null, playerError: null });
@@ -155,6 +160,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     source: "manual",
     historyId: null,
     sleepAt: null,
+    pipCorner: loadCorner(),
     shuffle: false,
     repeat: "off",
 
@@ -169,7 +175,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
       }
     },
 
-    playNow: async (videos, source = "manual") => {
+    playNow: async (videos, source = "manual", fromStart = false) => {
       if (videos.length === 0) return;
       await get().saveProgress();
       // 動画を自分で選んだらラジオの自動選曲は止める
@@ -179,7 +185,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         applyQueue(q);
         if (videos.length > 1) applyQueue(await ipc.queueAdd(videos.slice(1).map((v) => v.id), "next", "user"));
         set({ source });
-        loadCurrent(true);
+        loadCurrent(true, fromStart);
       } catch (e) {
         toast.error(errorMessage(e));
       }
@@ -309,7 +315,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     startStation: async ({ id = null, name, config }) => {
       const station: ActiveStation = { id, name, config, pageTokens: {}, aiQueries: null };
       set({ station, refilling: true, expanded: false });
-      toast.info(`「${name}」を準備しています…`);
       try {
         // これから再生する分を入れ替える
         applyQueue(await ipc.queueClear("upcoming"));
@@ -326,7 +331,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
         set({ source: config.source === "ai" ? "ai" : "radio" });
         loadCurrent(true);
         if (id != null) void ipc.stationTouch(id).catch(() => {});
-        toast.success(`「${name}」を再生します`);
+        toast.success(`ラジオ「${name}」を開始しました`);
       } catch (e) {
         set({ station: null });
         toast.error(`ラジオを開始できませんでした: ${errorMessage(e)}`);
@@ -344,6 +349,30 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
 
     setExpanded: (expanded) => set({ expanded }),
     setQueueOpen: (queueOpen) => set({ queueOpen }),
+
+    closePlayer: async () => {
+      await get().saveProgress();
+      yt.stop();
+      window.clearTimeout(errorSkipTimer);
+      try {
+        await ipc.queueSetCurrent(null);
+        applyQueue(await ipc.queueGet());
+      } catch {
+        /* 表示だけでも閉じる */
+      }
+      set({ current: null, isPlaying: false, positionSec: 0, durationSec: 0, historyId: null, station: null, expanded: false, playerError: null, sleepAt: null });
+      if ("mediaSession" in navigator) navigator.mediaSession.metadata = null;
+    },
+
+    togglePipCorner: () => {
+      const pipCorner = get().pipCorner === "right" ? "left" : "right";
+      set({ pipCorner });
+      try {
+        localStorage.setItem("pipCorner", pipCorner);
+      } catch {
+        /* 保存できなくても表示は切り替わる */
+      }
+    },
 
     onPlayerReady: () => {
       set({ playerReady: true });
@@ -433,6 +462,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => {
     },
   };
 });
+
+function loadCorner(): "right" | "left" {
+  try {
+    return localStorage.getItem("pipCorner") === "left" ? "left" : "right";
+  } catch {
+    return "right";
+  }
+}
 
 // ── 設定（音量・速度）をプレイヤーに反映 ─────────────────────
 useSettingsStore.subscribe((s, prev) => {

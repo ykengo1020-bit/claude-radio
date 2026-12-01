@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { KeyRound, Link2, Loader2, Play, Radio, Search, Sparkles, TrendingUp } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -55,6 +55,17 @@ interface Results {
 
 const EMPTY: Results = { videos: [], channels: [], playlists: [], nextPageToken: null };
 
+/** 他の画面に移って戻ってきても検索結果を残すための保存場所（アプリを開いている間だけ） */
+const memory: {
+  input: string;
+  query: string;
+  mode: Mode;
+  results: Results;
+  urlVideo: { video: Video; playlistId: string | null } | null;
+  urlChannel: { channel: ChannelInfo; registered: boolean } | null;
+  openPlaylist: string | null;
+} = { input: "", query: "", mode: "video", results: EMPTY, urlVideo: null, urlChannel: null, openPlaylist: null };
+
 export function DiscoverPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -62,17 +73,21 @@ export function DiscoverPage() {
   const keysLoaded = useApiKeyStore((s) => s.loaded);
   const startStation = usePlayerStore((s) => s.startStation);
 
-  const [input, setInput] = useState(params.get("q") ?? "");
-  const [query, setQuery] = useState(params.get("q") ?? "");
-  const [mode, setMode] = useState<Mode>("video");
+  const [input, setInput] = useState(params.get("q") ?? memory.input);
+  const [query, setQuery] = useState(params.get("q") ?? memory.query);
+  const [mode, setMode] = useState<Mode>(memory.mode);
   const [duration, setDuration] = useState<NonNullable<SearchOptions["duration"]>>("any");
   const [order, setOrder] = useState<NonNullable<SearchOptions["order"]>>("relevance");
-  const [results, setResults] = useState<Results>(EMPTY);
+  const [results, setResults] = useState<Results>(memory.results);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [urlVideo, setUrlVideo] = useState<{ video: Video; playlistId: string | null } | null>(null);
-  const [urlChannel, setUrlChannel] = useState<{ channel: ChannelInfo; registered: boolean } | null>(null);
-  const [openPlaylist, setOpenPlaylist] = useState<string | null>(null);
+  const [urlVideo, setUrlVideo] = useState(memory.urlVideo);
+  const [urlChannel, setUrlChannel] = useState(memory.urlChannel);
+  const [openPlaylist, setOpenPlaylist] = useState(memory.openPlaylist);
+
+  useEffect(() => {
+    Object.assign(memory, { input, query, mode, results, urlVideo, urlChannel, openPlaylist });
+  }, [input, query, mode, results, urlVideo, urlChannel, openPlaylist]);
   const [quota, setQuota] = useState<{ usedToday: number; dailyLimit: number } | null>(null);
 
   const refreshQuota = () => void ipc.ytQuota().then(setQuota).catch(() => {});
@@ -116,7 +131,14 @@ export function DiscoverPage() {
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     const text = input.trim();
-    if (!text) return;
+    if (!text) {
+      setQuery("");
+      setResults(EMPTY);
+      setUrlVideo(null);
+      setUrlChannel(null);
+      setOpenPlaylist(null);
+      return;
+    }
     setUrlVideo(null);
     setUrlChannel(null);
     setOpenPlaylist(null);
@@ -153,8 +175,13 @@ export function DiscoverPage() {
     }
   };
 
-  // タブ・条件を変えたら検索し直す
+  // タブ・条件を変えたら検索し直す（戻ってきたときは保存した結果をそのまま使う）
+  const firstRender = useRef(true);
   useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      if (memory.results !== EMPTY && memory.query === query) return;
+    }
     if (query) void runSearch(query, mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, duration, order]);
@@ -192,7 +219,7 @@ export function DiscoverPage() {
           onChange={(e) => setInput(e.target.value)}
           aria-label="検索"
         />
-        <Button type="submit" variant="primary" loading={loading} disabled={!input.trim()}>
+        <Button type="submit" variant="primary" loading={loading} disabled={!input.trim() && !query}>
           {mode === "ai" ? "AI に探してもらう" : "検索"}
         </Button>
       </form>

@@ -73,6 +73,18 @@ pub fn history_list(state: State<'_, AppState>, limit: Option<i64>, offset: Opti
 
 /// 利用者の操作のみ（AI のツールには無い）
 #[tauri::command]
+pub fn history_remove_entry(state: State<'_, AppState>, id: i64) -> AppResult<()> {
+    watch::remove_history_entry(&*state.db()?, id)
+}
+
+/// 利用者の操作のみ（AI のツールには無い）
+#[tauri::command]
+pub fn history_forget_video(state: State<'_, AppState>, video_id: String) -> AppResult<usize> {
+    watch::forget_video(&mut *state.db()?, &video_id)
+}
+
+/// 利用者の操作のみ（AI のツールには無い）
+#[tauri::command]
 pub fn history_clear(state: State<'_, AppState>) -> AppResult<()> {
     watch::clear_history(&*state.db()?)
 }

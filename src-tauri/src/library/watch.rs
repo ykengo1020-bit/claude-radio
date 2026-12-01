@@ -35,6 +35,11 @@ pub fn save_progress(
         .optional()?;
     let now = now();
 
+    // 開いてすぐ閉じた動画（誤クリックなど）は何も記録しない
+    if current.is_none() && position < MIN_PROGRESS_SEC {
+        return Ok(ProgressResult { status: "unwatched".into(), progress: 0.0 });
+    }
+
     // ライブ配信は再生位置・視聴率を持たない
     if live == "live" || live == "upcoming" || duration <= 0.0 {
         conn.execute(
@@ -293,6 +298,23 @@ pub fn recent_videos(conn: &Connection, limit: i64) -> AppResult<Vec<Video>> {
     )
 }
 
+/// 履歴の 1 件を削除する（利用者の操作のみ）
+pub fn remove_history_entry(conn: &Connection, id: i64) -> AppResult<()> {
+    conn.execute("DELETE FROM play_history WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+/// 動画を履歴から消す（誤って再生したとき用）。
+/// 再生履歴をすべて消し、視聴済みでなければ視聴状態（途中の再生位置）も消す。
+pub fn forget_video(conn: &mut Connection, video_id: &str) -> AppResult<usize> {
+    let tx = conn.transaction()?;
+    let n = tx.execute("DELETE FROM play_history WHERE video_id = ?1", params![video_id])?;
+    tx.execute("DELETE FROM watch_status WHERE video_id = ?1 AND status <> 'watched'", params![video_id])?;
+    tx.execute("UPDATE watch_status SET last_played_at = NULL WHERE video_id = ?1", params![video_id])?;
+    tx.commit()?;
+    Ok(n)
+}
+
 pub fn clear_history(conn: &Connection) -> AppResult<()> {
     conn.execute("DELETE FROM play_history", [])?;
     Ok(())
@@ -354,6 +376,21 @@ mod tests {
         set_status(&mut conn, &["aaaaaaaaaaa".into()], "unwatched").unwrap();
         let v = &videos_by_ids(&conn, &["aaaaaaaaaaa".into()]).unwrap()[0];
         assert_eq!((v.watch_status.as_str(), v.position_sec), ("unwatched", 0.0));
+    }
+
+    #[test]
+    fn accidental_click_leaves_no_trace_and_can_be_forgotten() {
+        let mut conn = crate::db::test_conn();
+        upsert_videos(&mut conn, &[sample("aaaaaaaaaaa", "UC9")], true).unwrap();
+        save_progress(&conn, "aaaaaaaaaaa", 3.0, 600.0, 0.9).unwrap();
+        let n: i64 = conn.query_row("SELECT COUNT(*) FROM watch_status", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0, "short play must not create a watch row");
+        // 誤って 1 分再生してしまった → 履歴から消す
+        save_progress(&conn, "aaaaaaaaaaa", 60.0, 600.0, 0.9).unwrap();
+        record_play(&conn, "aaaaaaaaaaa", "manual").unwrap();
+        assert_eq!(forget_video(&mut conn, "aaaaaaaaaaa").unwrap(), 1);
+        assert!(history(&conn, 10, 0).unwrap().is_empty());
+        assert_eq!(counts(&conn, &WatchFilter::default()).unwrap().in_progress, 0);
     }
 
     #[test]

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { History, Trash2 } from "lucide-react";
+import { History, Trash2, X } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Button } from "@/components/ui/Button";
+import { Button, IconButton } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { VideoRow } from "@/components/video/VideoRow";
 import { usePlayerStore } from "@/features/player/playerStore";
@@ -45,6 +45,15 @@ export function HistoryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentId]);
 
+  const removeEntry = async (e: HistoryEntry) => {
+    try {
+      await ipc.historyRemoveEntry(e.id);
+      setEntries((list) => list.filter((x) => x.id !== e.id));
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  };
+
   const clear = async () => {
     if (!window.confirm("再生履歴をすべて消去しますか？（視聴状態は残ります）")) return;
     try {
@@ -68,6 +77,7 @@ export function HistoryPage() {
     <>
       <PageHeader
         title="履歴"
+        subtitle="× でその記録を、メニューの「履歴から削除」でその動画の記録と途中の再生位置をまとめて消せます"
         actions={
           entries.length > 0 ? (
             <Button variant="ghost" icon={<Trash2 size={14} />} onClick={() => void clear()}>
@@ -77,7 +87,7 @@ export function HistoryPage() {
         }
       />
       {entries.length === 0 ? (
-        <EmptyState icon={History} title="再生履歴はまだありません" description="10 秒以上再生した動画が記録されます。" />
+        <EmptyState icon={History} title="再生履歴はまだありません" description="10 秒以上再生した動画が記録されます。間違えて開いた動画は記録されません。" />
       ) : (
         groups.map((g) => (
           <section key={g.label} className={styles.group}>
@@ -87,8 +97,12 @@ export function HistoryPage() {
                 key={e.id}
                 video={e.video}
                 onChanged={() => void load(false)}
+                trailing={
+                  <IconButton label="この記録を削除" size="sm" onClick={() => void removeEntry(e)}>
+                    <X size={14} />
+                  </IconButton>
+                }
                 meta={[
-                  e.video.channelTitle,
                   new Date(e.playedAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }),
                   e.listenedSec > 0 && `${formatDuration(e.listenedSec)} まで`,
                   SOURCE[e.source],

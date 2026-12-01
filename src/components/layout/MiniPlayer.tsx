@@ -17,15 +17,18 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 
 import { IconButton } from "@/components/ui/Button";
 import { Menu, useMenu } from "@/components/ui/Menu";
 import { Slider } from "@/components/ui/Slider";
+import { ChannelLink } from "@/components/video/ChannelLink";
 import { usePlayerStore } from "@/features/player/playerStore";
 import { formatDuration } from "@/lib/format";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { PLAYBACK_RATES } from "@/types/settings";
+import { toggleMute } from "@/features/player/volume";
 import styles from "./MiniPlayer.module.css";
 
 /** 画面下部に常時表示されるプレイヤー */
@@ -78,7 +81,13 @@ export function MiniPlayer() {
         </button>
         <div className={styles.meta}>
           <p className={styles.title} title={current?.title}>
-            {current?.title ?? "再生していません"}
+            {current ? (
+              <button type="button" className={styles.titleButton} onClick={toggleSize}>
+                {current.title}
+              </button>
+            ) : (
+              "再生していません"
+            )}
           </p>
           <p className={styles.channel}>
             {station && (
@@ -86,9 +95,14 @@ export function MiniPlayer() {
                 <Radio size={11} /> {station.name}・
               </span>
             )}
-            {current?.channelTitle ?? "「見つける」や「ラジオ」から番組を選んでください"}
+            {current ? <ChannelLink id={current.channelId} title={current.channelTitle} /> : "「見つける」や「ラジオ」から番組を選んでください"}
           </p>
         </div>
+        {hasMedia && (
+          <IconButton label="再生をやめて閉じる" size="sm" className={styles.close} onClick={() => void p.closePlayer()}>
+            <X size={15} />
+          </IconButton>
+        )}
       </div>
 
       {/* 中央: 操作とシークバー */}
@@ -155,7 +169,7 @@ export function MiniPlayer() {
           <ListMusic size={17} />
         </IconButton>
         <div className={styles.volume}>
-          <IconButton label={volume === 0 ? "ミュート解除" : "ミュート"} size="sm" onClick={() => update({ volume: volume === 0 ? 50 : 0 })}>
+          <IconButton label={volume === 0 ? "ミュート解除" : "ミュート"} size="sm" onClick={toggleMute}>
             <VolumeIcon size={17} />
           </IconButton>
           <Slider label="音量" value={volume} onChange={(v) => update({ volume: v })} />

@@ -12,7 +12,11 @@ import {
   Play,
   RotateCcw,
   Tv,
+  UserRound,
+  Eraser,
 } from "lucide-react";
+
+import { navigateTo } from "@/app/navigation";
 
 import type { MenuItem } from "@/components/ui/Menu";
 import { usePlayerStore } from "@/features/player/playerStore";
@@ -41,7 +45,8 @@ export function useVideoActions(onChanged?: () => void) {
   const items = (v: Video): MenuItem[] => {
     const p = usePlayerStore.getState();
     return [
-      { label: "今すぐ再生", icon: <Play size={14} />, onSelect: () => void p.playNow([v]) },
+      { label: v.watchStatus === "in_progress" ? "続きから再生" : "今すぐ再生", icon: <Play size={14} />, onSelect: () => void p.playNow([v]) },
+      ...(v.watchStatus === "in_progress" ? [{ label: "最初から再生", icon: <RotateCcw size={14} />, onSelect: () => void p.playNow([v], "manual", true) }] : []),
       { label: "次に再生", icon: <ListStart size={14} />, onSelect: () => void p.enqueue([v], "next") },
       { label: "キューの最後に追加", icon: <ListEnd size={14} />, onSelect: () => void p.enqueue([v], "end") },
       {
@@ -58,6 +63,11 @@ export function useVideoActions(onChanged?: () => void) {
         ? { label: "未視聴に戻す", icon: <RotateCcw size={14} />, separatorBefore: true, onSelect: () => void run(() => ipc.watchSetStatus([v.id], "unwatched"), "未視聴に戻しました") }
         : { label: "視聴済みにする", icon: <CheckCheck size={14} />, separatorBefore: true, onSelect: () => void run(() => ipc.watchSetStatus([v.id], "watched"), "視聴済みにしました") },
       {
+        label: "チャンネルを開く",
+        icon: <UserRound size={14} />,
+        onSelect: () => navigateTo(`/channel/${v.channelId}`),
+      },
+      {
         label: isRegistered(v.channelId) ? "チャンネル登録済み" : "このチャンネルを登録",
         icon: <Tv size={14} />,
         disabled: isRegistered(v.channelId),
@@ -68,6 +78,19 @@ export function useVideoActions(onChanged?: () => void) {
             toast.success(`「${r.channel.title}」を登録しました`);
           }),
       },
+      ...(v.lastPlayedAt || v.watchStatus === "in_progress"
+        ? [
+            {
+              label: "履歴から削除",
+              icon: <Eraser size={14} />,
+              onSelect: () =>
+                void run(async () => {
+                  await ipc.historyForgetVideo(v.id);
+                  bump();
+                }, "履歴と途中の再生位置を削除しました"),
+            },
+          ]
+        : []),
       {
         label: "YouTube で開く",
         icon: <ExternalLink size={14} />,

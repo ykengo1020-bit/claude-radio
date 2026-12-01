@@ -126,6 +126,8 @@ export const ipc = {
   watchCounts: (filter: WatchFilter) => call<WatchCounts>("watch_counts", { filter }),
   historyList: (limit?: number, offset?: number) => call<HistoryEntry[]>("history_list", { limit, offset }),
   historyClear: () => call<void>("history_clear"),
+  historyRemoveEntry: (id: number) => call<void>("history_remove_entry", { id }),
+  historyForgetVideo: (videoId: string) => call<number>("history_forget_video", { videoId }),
   homeFeed: () => call<HomeFeed>("home_feed"),
   videosGet: (ids: string[]) => call<Video[]>("videos_get", { ids }),
 

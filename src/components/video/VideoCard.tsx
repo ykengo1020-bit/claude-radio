@@ -6,6 +6,7 @@ import { usePlayerStore } from "@/features/player/playerStore";
 import { formatDuration, formatRelative } from "@/lib/format";
 import type { Video } from "@/types/youtube";
 import { AddToPlaylistDialog } from "./AddToPlaylistDialog";
+import { ChannelLink } from "./ChannelLink";
 import { useVideoActions } from "./useVideoActions";
 import styles from "./video.module.css";
 
@@ -75,7 +76,9 @@ export function VideoCard({ video, onChanged, meta }: Props) {
             <MoreHorizontal size={16} />
           </button>
         </div>
-        <p className={styles.cardChannel}>{video.channelTitle}</p>
+        <p className={styles.cardChannel}>
+          <ChannelLink id={video.channelId} title={video.channelTitle} />
+        </p>
         <p className={styles.cardMeta}>
           {meta ??
             [

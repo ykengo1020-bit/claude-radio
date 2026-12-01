@@ -70,6 +70,8 @@ pub fn run() {
             commands::library::watch_counts,
             commands::library::history_list,
             commands::library::history_clear,
+            commands::library::history_remove_entry,
+            commands::library::history_forget_video,
             commands::library::home_feed,
             commands::library::videos_get,
             commands::library::favorite_set,

@@ -14,7 +14,6 @@ import { useLibraryStore } from "@/stores/libraryStore";
 import { toast } from "@/stores/toastStore";
 import type { Channel } from "@/types/youtube";
 import { CategoryManager } from "./CategoryManager";
-import { ChannelDetail } from "./ChannelDetail";
 import styles from "./ChannelsPage.module.css";
 
 export function ChannelsPage() {
@@ -29,7 +28,6 @@ export function ChannelsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<number | "none" | null>(null);
   const [text, setText] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
 
   const add = async (e: FormEvent) => {
@@ -41,7 +39,7 @@ export function ChannelsPage() {
       toast.success(`「${r.channel.title}」を登録しました（動画 ${r.videoCount} 件）`);
       setInput("");
       bump();
-      setSelected(r.channel.id);
+      navigate(`/channel/${r.channel.id}`);
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -75,7 +73,6 @@ export function ChannelsPage() {
     });
   }, [channels, filter, text]);
 
-  const selectedChannel = channels.find((c) => c.id === selected) ?? null;
 
   return (
     <>
@@ -141,12 +138,11 @@ export function ChannelsPage() {
       ) : (
         <div className={styles.grid}>
           {shown.map((c) => (
-            <ChannelCard key={c.id} channel={c} onOpen={() => setSelected(c.id)} />
+            <ChannelCard key={c.id} channel={c} onOpen={() => navigate(`/channel/${c.id}`)} />
           ))}
         </div>
       )}
 
-      <ChannelDetail channel={selectedChannel} onClose={() => setSelected(null)} />
       <CategoryManager open={managing} onClose={() => setManaging(false)} />
     </>
   );

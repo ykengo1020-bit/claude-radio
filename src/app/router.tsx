@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from "react-router";
 
 import { AppShell } from "@/components/layout/AppShell";
+import { ChannelPage } from "@/features/channels/ChannelPage";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { SCREEN_COMPONENTS } from "./routes";
 import { SCREENS, screenPath } from "./screens";
@@ -16,6 +17,7 @@ export function AppRouter() {
             const Page = SCREEN_COMPONENTS[key];
             return <Route key={key} path={path} element={<Page />} />;
           })}
+          <Route path="/channel/:id" element={<ChannelPage />} />
           <Route path="*" element={<Navigate to={screenPath(startup)} replace />} />
         </Routes>
       </AppShell>

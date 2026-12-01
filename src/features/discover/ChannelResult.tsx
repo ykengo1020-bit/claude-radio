@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Plus, Radio, Tv } from "lucide-react";
+import { useNavigate } from "react-router";
 
 import { Button } from "@/components/ui/Button";
 import { VideoShelf } from "@/components/video/VideoCard";
@@ -13,6 +14,7 @@ import styles from "./results.module.css";
 
 /** 検索結果・URL から開いたチャンネル。ここから登録できる */
 export function ChannelResult({ channel, registered, expanded }: { channel: ChannelInfo; registered?: boolean; expanded?: boolean }) {
+  const navigate = useNavigate();
   const isRegistered = useLibraryStore((s) => s.channels.some((c) => c.id === channel.id)) || registered;
   const bump = useLibraryStore((s) => s.bump);
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,11 @@ export function ChannelResult({ channel, registered, expanded }: { channel: Chan
       <div className={styles.channelHead}>
         {channel.thumbnailUrl ? <img className={styles.avatar} src={channel.thumbnailUrl} alt="" /> : <div className={styles.avatar}><Tv size={20} /></div>}
         <div className={styles.channelText}>
-          <p className={styles.channelTitle}>{channel.title}</p>
+          <p className={styles.channelTitle}>
+            <button type="button" className={styles.titleLink} onClick={() => navigate(`/channel/${channel.id}`)}>
+              {channel.title}
+            </button>
+          </p>
           <p className={styles.muted}>
             {[channel.handle && `@${channel.handle}`, channel.subscriberCount != null && `登録者 ${formatCount(channel.subscriberCount)}`]
               .filter(Boolean)
@@ -53,6 +59,7 @@ export function ChannelResult({ channel, registered, expanded }: { channel: Chan
           {channel.description && <p className={styles.description}>{channel.description}</p>}
         </div>
         <div className={styles.channelActions}>
+          <Button onClick={() => navigate(`/channel/${channel.id}`)}>動画を見る</Button>
           {isRegistered ? (
             <>
               <Button disabled icon={<Check size={14} />}>

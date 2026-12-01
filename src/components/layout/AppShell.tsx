@@ -9,6 +9,7 @@ import { isTauri } from "@/lib/ipc";
 import { PlayerHost } from "@/features/player/PlayerHost";
 import { usePlayerStore } from "@/features/player/playerStore";
 import { useLibraryStore } from "@/stores/libraryStore";
+import { toggleMute } from "@/features/player/volume";
 import { useChannelRefresh } from "./useChannelRefresh";
 import { MiniPlayer } from "./MiniPlayer";
 import { Sidebar } from "./Sidebar";
@@ -48,10 +49,22 @@ function useScreenShortcuts() {
       // スペースキーで再生・一時停止（入力欄では無効）
       const t = e.target as HTMLElement;
       const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable;
-      if (e.code === "Space" && !typing && !e.ctrlKey) {
-        e.preventDefault();
-        usePlayerStore.getState().togglePlay();
-        return;
+      if (!typing && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        const p = usePlayerStore.getState();
+        if (e.code === "Space") {
+          e.preventDefault();
+          p.togglePlay();
+          return;
+        }
+        if (p.current && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !document.querySelector("[role=dialog]")) {
+          e.preventDefault();
+          p.seek(Math.max(0, p.positionSec + (e.key === "ArrowLeft" ? -10 : 10)));
+          return;
+        }
+        if (e.key === "m" || e.key === "M") {
+          toggleMute();
+          return;
+        }
       }
       if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
       const n = Number(e.key);
@@ -67,12 +80,41 @@ function useScreenShortcuts() {
   }, [navigate]);
 }
 
+
 function useNavigationBridge() {
   const navigate = useNavigate();
   const location = useLocation();
+  // マウスの「戻る・進む」ボタン、Alt+←/→
+  useEffect(() => {
+    const onMouse = (e: MouseEvent) => {
+      if (e.button === 3) {
+        e.preventDefault();
+        navigate(-1);
+      } else if (e.button === 4) {
+        e.preventDefault();
+        navigate(1);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey) return;
+      if (e.key === "ArrowLeft") navigate(-1);
+      if (e.key === "ArrowRight") navigate(1);
+    };
+    window.addEventListener("mouseup", onMouse);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mouseup", onMouse);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [navigate]);
   useEffect(() => {
     registerNavigator((p) => navigate(p));
     return () => registerNavigator(null);
   }, [navigate]);
-  useEffect(() => setCurrentPath(location.pathname), [location.pathname]);
+  useEffect(() => {
+    setCurrentPath(location.pathname);
+    // 画面を移ったら先頭から表示し、大きな動画表示は小さく戻す
+    document.querySelector("main")?.scrollTo({ top: 0 });
+    if (usePlayerStore.getState().expanded) usePlayerStore.getState().setExpanded(false);
+  }, [location.pathname]);
 }

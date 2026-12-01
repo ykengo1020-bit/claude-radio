@@ -100,7 +100,7 @@ export function QueuePanel({ compact }: { compact?: boolean }) {
                     </span>
                   ) : undefined
                 }
-                meta={[item.video.channelTitle, formatDuration(item.video.durationSec), ADDED_BY[item.addedBy]].filter(Boolean).join("・")}
+                meta={[formatDuration(item.video.durationSec), ADDED_BY[item.addedBy]].filter(Boolean).join("・")}
                 trailing={
                   !isCurrent ? (
                     <IconButton label="キューから外す" size="sm" onClick={() => void removeItem(item.id)}>

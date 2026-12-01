@@ -105,3 +105,18 @@
   justify-content: center;
   margin-top: var(--space-4);
 }
+
+.titleLink {
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.titleLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
